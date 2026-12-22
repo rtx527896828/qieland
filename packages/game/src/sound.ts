@@ -11,7 +11,10 @@ export interface Sound {
 }
 export function createSound(base: string): Sound {
   let amb: Ambience | null = null, muted = false, now: Song | null = null;
-  const songs = new Map<Song, HTMLAudioElement>(), up = new Set<HTMLAudioElement>(), LOUD = 0.34;
+  const songs = new Map<Song, HTMLAudioElement>(), up = new Set<HTMLAudioElement>();
+  /** 每首从哪儿放到哪儿（秒，掐掉头尾的空白）、放多响 */
+  const CUT: Record<Song, [from: number, to: number, loud: number]> = { day: [0, 116.2, 0.2], night: [0, 114.2, 0.42], parade: [0, 84.7, 0.34], coaster: [0, 73.2, 0.34], carousel: [1, 77, 0.34] };
+  const load = (s: Song): void => { if (songs.has(s)) return; const a = new Audio(`${base}audio/${s}.mp3`); a.loop = true; a.volume = 0; a.preload = 'auto'; a.oncanplay = () => up.add(a); songs.set(s, a); };
   const ok = (): boolean => !muted && open() !== null;
   const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51];
   const bell = (f: number, g: number, at = 0): void => { tone(f, g, 0.002, 0.7, at, 'sine'); tone(f * 2.76, g * 0.3, 0.001, 0.22, at, 'sine'); };
@@ -19,13 +22,13 @@ export function createSound(base: string): Sound {
     get muted() { return muted; },
     update(dt, env) {
       if (!muted && open()) (amb ??= createAmbience({ music: false } as never)).update(dt, env);
-      for (const [k, a] of songs) { const to = !muted && k === now ? LOUD : 0; a.volume = Math.min(1, Math.max(0, a.volume + Math.sign(to - a.volume) * Math.min(Math.abs(to - a.volume), dt * 0.3))); if (a.volume === 0 && !a.paused) a.pause(); else if (to > 0 && a.paused && up.has(a)) void a.play().catch(() => {}); }
+      // 没有别的曲子要放时：白天一首，天黑以后一首
+      let play = now; if (!play && !muted && open()?.[0].state === 'running') { const h = env().hour; load(play = h > 18.4 || h < 7 ? 'night' : 'day'); }
+      for (const [k, a] of songs) { const to = !muted && k === play ? CUT[k][2] : 0; if (a.currentTime > CUT[k][1] || (to > 0 && a.currentTime < CUT[k][0])) a.currentTime = CUT[k][0]; a.volume = Math.min(1, Math.max(0, a.volume + Math.sign(to - a.volume) * Math.min(Math.abs(to - a.volume), dt * 0.3))); if (a.volume === 0 && !a.paused) a.pause(); else if (to > 0 && a.paused && up.has(a)) void a.play().catch(() => {}); }
     },
     song(s) {
       now = s;
-      if (!s || songs.has(s)) return;
-      const a = new Audio(`${base}audio/${s}.mp3`);
-      a.loop = true; a.volume = 0; a.preload = 'auto'; a.oncanplay = () => up.add(a); songs.set(s, a);
+      if (s) load(s);
     },
     mute(on) { muted = on; if (on) { amb?.update(0.1, () => ({ hour: 12, weather: 'clear', festival: false, town: 0, trees: 0, water: 0, people: 0, indoors: 1, height: 0 })); for (const a of songs.values()) a.pause(); void (open()?.[0].suspend()); } else void (open()?.[0].resume()); },
     click() { if (ok()) { tone(1200, 0.05, 0.001, 0.05); } },

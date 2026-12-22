@@ -139,4 +139,80 @@ def topiary_teapot():
         with at(0, 0, .98): lump(.085, 'bloom_pink' if i % 2 else 'bloom_white', 7, 5, .06)
 
 
+@asset('scarecrow', group='props')
+def scarecrow():
+    """稻草人，高 2.2：麻布圆脸、纽扣眼、缝线笑，草帽，紫格子衣裳，袖口裤脚露着稻草"""
+    rod((0, .05, 0), (0, .05, 1.75), .05, 'wood_dark', 8)
+    rod((-.78, .04, 1.32), (.78, .04, 1.32), .035, 'wood_dark', 7)
+    lathe([(0, .74), (.2, .75), (.24, .8), (.215, 1.0), (.2, 1.2), (.19, 1.36), (.12, 1.46), (0, 1.47)], 'cord_aubergine', 20, 80)
+    for s in (-1, 1):
+        with at(s * .15, 0, 1.33, ry=s * 90): lathe([(.125, 0), (.12, .2), (.11, .4), (.125, .47), (.1, .475)], 'cord_aubergine', 14, 80)
+        with at(s * .11, 0, .82, rx=180): lathe([(.115, 0), (.11, .2), (.105, .38), (.12, .44), (.09, .445)], 'canvas_sky', 14, 80)
+        for k in range(11):                         # 袖口、裤脚的稻草
+            a = tau * k / 11
+            c, d = cos(a), sin(a)
+            rod((s * .58, .07 * c, 1.33 + .07 * d), (s * (.76 + .03 * (k % 3)), .13 * c, 1.32 + .12 * d), .013, 'canvas_yellow', 4)
+            rod((s * .11 + .07 * c, .07 * d, .42), (s * .11 + .12 * c, .12 * d, .27 - .03 * (k % 3)), .013, 'canvas_yellow', 4)
+        with at(s * .085, -.232, 1.69, rx=90): cyl(.034, 0, .016, 'paint_teal' if s < 0 else 'paint_red', 14)
+        with at(s * .15, -.205, 1.6): sphere(.04, 'plush_pink', 10, 6, (1, .35, .8))
+    with at(0, -.02, 1.65): sphere(.245, 'canvas_cream', 22, 14, (1, .95, .96))
+    tube([(.12 * u, -.245 + .05 * u * u, 1.575 + .045 * u * u) for u in [i / 6 - 1 for i in range(13)]], .008, 'thread_black', 5)
+    for u in (-.75, -.25, .25, .75):
+        tube([(.12 * u, -.253 + .05 * u * u, 1.575 + .045 * u * u + q) for q in (-.022, .022)], .006, 'thread_black', 4)
+    with at(0, -.265, 1.645, rx=90): lathe([(.032, -.03), (.03, .0), (.012, .07), (0, .08)], 'paint_orange', 10, 80)
+    torus_z = 1.44
+    with at(0, 0, torus_z): torus(.15, .05, 'canvas_red', 22, 8)
+    with at(.07, -.17, 1.38, ry=14): box((-.05, -.02, -.17), (.05, .015, .03), 'canvas_red', .01)
+    for k in range(18):
+        a = tau * k / 18
+        if cos(a) < .62: rod((.2 * sin(a), -.2 * cos(a), 1.79), (.265 * sin(a), -.265 * cos(a), 1.6 - .03 * (k % 3)), .014, 'canvas_yellow', 4)
+    with at(0, 0, 1.79, ry=-6): lathe([(.24, -.02), (.45, -.05), (.46, -.035), (.27, .02), (.23, .04), (.21, .2), (.15, .27), (0, .285)], 'canvas_yellow', 28, 60, wob=lambda a, r, z: r * (1 + .025 * sin(5 * a)))
+    with at(0, 0, 1.835, ry=-6): torus(.235, .022, 'canvas_aubergine', 26, 6)
+    for x, z, m in ((-.09, .98, 'canvas_yellow'), (.1, 1.12, 'canvas_red')):
+        with at(x, -.215, z, rz=x * 60, ry=12): box((-.05, -.006, -.05), (.05, .012, .05), m, .006)
+
+
+@asset('veg_crates', group='props')
+def veg_crates():
+    """三只菜筐摞成梯：茄子、胡萝卜、番茄、卷心菜，宽 1.9、高 1.3"""
+    def crate(w, d, h, z):
+        for y in (-d / 2, d / 2):
+            for i in range(3): box((-w / 2, y - .012, z + .02 + i * h / 3), (w / 2, y + .012, z + .02 + i * h / 3 + h / 3 - .025), 'wood_raw', .006)
+        for x in (-w / 2, w / 2):
+            for i in range(3): box((x - .012, -d / 2, z + .02 + i * h / 3), (x + .012, d / 2, z + .02 + i * h / 3 + h / 3 - .025), 'wood_raw', .006)
+            for y in (-d / 2 + .03, d / 2 - .03): box((x * .97 - .03, y - .03, z), (x * .97 + .03, y + .03, z + h + .02), 'wood_dark', .006)
+        box((-w / 2, -d / 2, z + .01), (w / 2, d / 2, z + .03), 'wood_raw', .004)
+        box((-w / 2 + .02, -d / 2 + .02, z + h * .45), (w / 2 - .02, d / 2 - .02, z + h * .62), 'ground_soil', .004)
+    def egg():
+        lathe([(0, -.13), (.06, -.115), (.075, -.05), (.05, .05), (.03, .1), (0, .11)], 'paint_aubergine', 12, 80)
+        lathe([(.045, .07), (.04, .1), (.012, .115), (.01, .16), (0, .162)], 'paint_green', 8, 80)
+    def carrot():
+        lathe([(0, -.17), (.018, -.14), (.045, .02), (.042, .07), (0, .085)], 'paint_orange', 10, 80)
+        for k in range(4):
+            with at(0, 0, .07, rz=90 * k + 20, rx=20): lathe([(.008, 0), (.018, .07), (0, .13)], 'leaf_lime', 5, 80)
+    def tomato():
+        lathe([(0, -.065), (.05, -.06), (.08, 0), (.055, .055), (0, .045)], 'paint_red', 14, 80, wob=lambda a, r, z: r * (1 + .05 * cos(5 * a)))
+        for k in range(5):
+            with at(0, 0, .048, rz=72 * k): leaf(.05, .022, 'paint_green')
+    def cabbage():
+        with at(0, 0, .02): lump(.12, 'leaf_lime', 12, 8, .07)
+        for k in range(6):
+            with at(0, 0, -.03, rz=60 * k, rx=52), at(0, -.02, 0): leaf(.2, .19, 'leaf_hedge')
+    def fill(w, d, z, kinds, nx, ny):
+        for i in range(nx):
+            for j in range(ny):
+                f = kinds[(i * len(kinds)) // nx]
+                lie = f in (egg, carrot)
+                with at((i + .5) / nx * (w - .12) - (w - .12) / 2 + random.uniform(-.015, .015), (j + .5) / ny * (d - .12) - (d - .12) / 2, z + random.uniform(-.01, .025), rz=random.uniform(-25, 25) + (180 if j and lie else 0), rx=random.uniform(48, 66) if lie else random.uniform(-10, 10)): f()
+    with at(0, .06, 0):
+        crate(1.8, .78, .34, 0)
+    with at(0, -.0, 0): fill(1.75, .8, .34, (egg, cabbage, tomato), 11, 4)
+    with at(.12, .2, 0):
+        crate(1.2, .56, .3, .44)
+        fill(1.2, .56, .74, (carrot, cabbage), 7, 3)
+    with at(-.04, .26, 0):
+        crate(.74, .42, .26, .83)
+        fill(.74, .42, 1.09, (tomato, egg), 5, 3)
+
+
 main()
