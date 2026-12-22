@@ -62,7 +62,7 @@ const it = (id: string, x: number, z: number, deg = 0, y?: number, s?: number): 
 export const RIDES = {
   carousel: it('rides/carousel_base', 58, 110, -150), ferris: it('rides/ferris_frame', 232, 40, -90, FLAT), teacups: it('rides/teacups_base', 104, 121.5, 180),
   beanstalk: it('rides/beanstalk', -112, -72, 30), bumper: it('rides/bumper_hall', 150, 26, 0), coaster: it('rides/coaster_station', 78, -40, 0), ship: it('rides/ship_frame', -74, 108, 180),
-  flume: it('rides/flume_station', -230, 94, 0, FLAT), manor: it('rides/manor', -50, -196, 70), comet: it('rides/observatory', 62, -206, -68), glide: it('rides/dandelion_tower', -172, 152, 46), kart: it('rides/kart_gate', 169, 134, 180),
+  flume: it('rides/flume_station', -230, 94, 0, FLAT), manor: it('rides/manor', -50, -196, 70), comet: it('rides/observatory', 62, -206, -68), glide: it('rides/dandelion_tower', -172, 152, 134), kart: it('rides/kart_gate', 169, 134, 180),
 } as const;
 export const BOOTHS = { ring: it('street/booth_ring', 96, 40, 0), whack: it('street/booth_whack', 108, 62, 180), claw: it('street/booth_claw', 88, 62, 180) } as const;
 
@@ -135,6 +135,9 @@ export const ITEMS: readonly Item[] = [
   it('rides/kart_stand', 159.2, 143.4, 90), it('rides/sugar_castle', 231, 123, -70), ...along('rides/candy_cane', SUGAR!, 4, 42, 7, 0.7, 1), ...along('rides/candy_cane', SUGAR!, 4, 42, 7, 0.7, -1), it('street/cart_icecream', 155.6, 125, 90), it('street/bin', 154.6, 135, 90),
   it('props/donut', 192, 114, 160, undefined, 1.5), it('props/icecream', 217, 124, 200, undefined, 1.3), it('props/cupcake', 213, 160, 30, undefined, 1.4), it('props/macarons', 178, 136, 90, undefined, 1.5), it('props/lollipops', 238, 154, -60, undefined, 1.5), it('props/cake', 193, 135, 20, undefined, 1.2), it('props/lollipops', 178, 122, 120, undefined, 1.2),
   ...scatter('rides/floss_tree', 22, 21, 150, 272, 92, 194, 3.6, 6.5, [0.85, 1.35]), ...scatter('rides/floss_tree_b', 16, 22, 150, 272, 92, 194, 3.4, 6, [0.85, 1.3]), ...scatter('rides/gumdrop', 26, 23, 150, 272, 92, 194, 1.9, 5, [0.6, 1.1]),
+  // 蒲公英崖：满坡的小蒲公英
+  ...along('street/lamp', CLIFF!, 8, 100, 15, 0.8), it('street/signpost', -84, 98, 60), it('street/bench', -160.6, 151.6, 140), it('street/bench', -174, 142.4, 200), it('props/picnic', -152, 146, 30), it('props/veg_crates', -178.6, 147.6, 60),
+  ...scatter('rides/puff_a', 46, 31, -214, -126, 104, 192, 1.4, 2.4, [0.7, 1.5]), ...scatter('rides/puff_b', 46, 32, -214, -126, 104, 192, 1.2, 2.2, [0.7, 1.3]),
   // 石头：河边湖边
   it('props/rock_c', -66, 22, 0), it('props/rock_a', -60, -14, 40), it('props/rock_b', 62, 21, 0), it('props/rock_c', 70, -12, 90), it('props/rock_a', -124, -12, 0), it('props/rock_b', -132, -30, 60), it('props/rock_a', -106, -30, 200), it('props/rock_b', 30, 23.5, 20), it('props/rock_b', -34, 24, 100), it('props/rock_a', 40, -13, 0), it('props/rock_c', -38, -14, 180),
 ];

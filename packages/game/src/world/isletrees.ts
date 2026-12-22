@@ -3,7 +3,7 @@ import type { TreeSpot } from '@dream/nature';
 import { BLUFF, fbm, isleGap, pathGap, coast, railGap, rng, ss, RIDES, ITEMS, type Ground } from '@qie/park';
 
 type Kind = 'broadleaf' | 'elm' | 'pine' | 'peach' | 'maple' | 'willow';
-const HOLD = ITEMS.filter((i) => shoreOnly(i.x, i.z) && !/lamp|bench|signpost|tulips|hydrangea/.test(i.id)).map((i) => [i.x, i.z] as const);
+const HOLD = ITEMS.filter((i) => shoreOnly(i.x, i.z) && !/lamp|bench|signpost|tulips|hydrangea|puff|gumdrop|fern/.test(i.id)).map((i) => [i.x, i.z] as const);
 function shoreOnly(x: number, z: number): boolean { return x < -190 || z < -150 || z > 105 && (x < -120 || x > 145); }
 /** x0…x1、z0…z1 是主岛种树的范围，里头的不重复种 */
 export function isleTrees(ground: Ground, main: readonly [number, number, number, number], big: readonly (readonly [number, number, number])[]): TreeSpot<Kind>[] {
