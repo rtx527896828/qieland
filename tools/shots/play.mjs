@@ -12,6 +12,7 @@ const BOTS = {
   whack: `(s, t, c) => { const k = Math.floor(t * 8); c.act = Math.floor(t * 40) % 5 === 0; c.mx = [1, 0, -1, 0][k % 4]; c.mz = [0, 1, 0, -1][Math.floor(k / 3) % 4]; }`,
   claw: `(s, t, c) => { const k = t % 13, n = Math.floor(t / 13); c.mx = k < [0.55, 1.3, 1.9][n % 3] ? 1 : 0; c.mz = k < [0, 0.5, 0.9][n % 3] ? -1 : 0; c.act = k > 5 && k < 5.03; }`,
   flume: `(s, t, c, g) => { const [d, w, left] = g.riding.aid(); c.mx = Math.max(-1, Math.min(1, d * 3 - w * 0.9)); c.act = left > 0 && left < 0.09; }`,
+  kart: `(s, t, c, g) => { const [d, b, q, st, wait] = g.riding.aid(), w = window; if (wait > 0) { c.act = wait < 0.3; w.__dr = 0; return; } if (!w.__dr && Math.abs(b) > 0.075 && d * b > 0 && Math.abs(d) > 0.1) w.__dr = Math.sign(b); if (w.__dr && (q > 1.4 || b * w.__dr < 0.04 || d * w.__dr < -0.25)) w.__dr = 0; c.hold = !!w.__dr; c.mx = Math.max(-1, Math.min(1, w.__dr ? w.__dr * (Math.abs(d) * 6 * Math.sign(d * w.__dr) - 0.2) : d * 3.4 - st * 0.25)); }`,
   train: `(s, t, c) => { c.act = t > 60; }`,
 };
 const pick = process.argv.slice(2), ids = pick.length ? pick : Object.keys(BOTS);

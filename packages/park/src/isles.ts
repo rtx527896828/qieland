@@ -47,6 +47,13 @@ export const FLUME_HALF = 2.1;
 // ———— 糖霜赛道 ————
 export const KART_LINE: readonly (readonly [number, number])[] = (() => { const p: [number, number][] = [[170, 150], [169, 134], [171, 118], [182, 106], [200, 103], [218, 108], [232, 103], [248, 110], [255, 126], [246, 140], [228, 142], [220, 151], [230, 163], [226, 176], [208, 180], [196, 168], [200, 150], [208, 134], [200, 123], [187, 128], [186, 144], [188, 160], [178, 168]]; const n = p.length; return smooth2([...p.slice(-2), ...p, ...p.slice(0, 3)], 8).slice(16, 16 + n * 8 + 1); })();
 export const KART_HALF = 3.9;
+/** 赛道按弧长等分；s = 0 在起点拱门底下，车往北开 */
+export const KART: Track = (() => { const n = KART_LINE.length - 1, o = KART_LINE.reduce((b, q, i) => (i < n && Math.hypot(q[0] - 169, q[1] - 134) < Math.hypot(KART_LINE[b]![0] - 169, KART_LINE[b]![1] - 134) ? i : b), 0); return buildTrack(Array.from({ length: Math.floor(n / 2) }, (_, i) => { const q = KART_LINE[(o + i * 2) % n]!; return { p: [q[0], 0, q[1]] as V3 }; }), 0.5); })();
+/** 每一点往哪边弯、弯多急（1 / 半径，正 = 右弯），前后抹匀过 */
+export const KART_BEND: Float32Array = (() => {
+  const F = KART.frames, n = F.length, raw = F.map((_, i) => { const a = F[(i - 4 + n) % n]!.t, b = F[(i + 4) % n]!.t; return (a[0] * b[2] - a[2] * b[0]) / (8 * KART.step); });
+  return Float32Array.from(raw, (_, i) => { let s = 0; for (let k = -6; k <= 6; k++) s += raw[(i + k + n) % n]!; return s / 13; });
+})();
 /** 赛道上的高低：远端一道奶油坡，中间一个小鼓包 */
 const kartHill = (x: number, z: number): number => 3.2 * ss(26, 4, Math.hypot(x - 252, z - 124)) + 1.7 * ss(15, 2, Math.hypot(x - 206, z - 178));
 export const kartGap = (x: number, z: number): number => (x < 158 || x > 268 || z < 92 || z > 192 ? 60 : toLine(x, z, KART_LINE).d - KART_HALF);

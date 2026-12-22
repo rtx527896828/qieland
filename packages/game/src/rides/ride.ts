@@ -9,8 +9,9 @@ import type { Palette } from '../palette';
 import type { Controls, Player } from '../player';
 import { mul, pose, shift, type M4 } from '../puppet';
 import type { Sound } from '../sound';
+import type { Near } from '../world/near';
 
-export interface Ctx { r: Renderer; pal: Palette; models: Models; world: World; player: Player; cam: Camera; hud: Hud; sound: Sound; crowd: Crowd; now(): number; dark(): number }
+export interface Ctx { r: Renderer; pal: Palette; models: Models; world: World; player: Player; cam: Camera; hud: Hud; sound: Sound; crowd: Crowd; near: Near; now(): number; dark(): number }
 export type Medal = 0 | 1 | 2 | 3;
 export interface Ride {
   readonly id: string; readonly name: string;

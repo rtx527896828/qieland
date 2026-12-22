@@ -3,7 +3,7 @@ import type { Material, Renderer, Texture } from '@dream/engine';
 import { MEADOW, createGrass, createTrees, spotHash, type FarBake, type TreeSpecies, type TreeSpot } from '@dream/nature';
 import { readModel } from '../pack';
 import { isleTrees } from './isletrees';
-import { BOOTHS, CASTLE, COASTER, HUB, ITEMS, MOUNT, RIDES, coast, fbm, inland, isleGap, pathGap, railGap, rng, ss, type Ground } from '@qie/park';
+import { BOOTHS, CASTLE, COASTER, HUB, ITEMS, MOUNT, RIDES, coast, fbm, inland, isleGap, pathGap, railGap, rng, ss, yards, type Ground } from '@qie/park';
 
 type Kind = 'broadleaf' | 'elm' | 'pine' | 'peach' | 'maple' | 'willow';
 export interface Trunk { x: number; z: number; r: number }
@@ -89,7 +89,7 @@ export async function createNature(r: Renderer, base: string, ground: Ground, ba
     ],
     height: ground.at,
     at: (x, z) => {
-      const y = ground.at(x, z), gap = Math.min(pathGap(x, z), isleGap(x, z));
+      const y = ground.at(x, z), gap = Math.min(pathGap(x, z), isleGap(x, z), yards(x, z) + 0.2);
       if (gap < 0.5 || y < 1.9 || coast(x, z) < 15 || inland(x, z) > -2.4 || railGap(x, z) < 2.1 || ground.normal(x, z)[1] < 0.8) return { kind: -1, dense: 0 };
       if (Math.hypot((x - MOUNT.x) / 42, (z - MOUNT.z) / 36) < 1.08 || bare.some(([a, b, q]) => Math.hypot(x - a, z - b) < q)) return { kind: -1, dense: 0 };
       const wild = ss(5, 14, gap), f = fbm(x / 9 + 31, z / 9);

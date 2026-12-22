@@ -2,6 +2,7 @@
 import type { PointLight, Renderer } from '@dream/engine';
 import { BOOTHS, DECKS, FLAT, ITEMS, RIDES, STATIONS, World, coast, mix, pathGap, railGap, yards, type Item } from '@qie/park';
 import type { Meta, Models } from '../models';
+import { SMALL, type Near } from './near';
 import solids from './solids.json';
 
 export const place = (x: number, y: number, z: number, yaw = 0, s = 1): number[] => { const c = Math.cos(yaw) * s, n = Math.sin(yaw) * s; return [c, 0, -n, 0, 0, s, 0, 0, n, 0, c, 0, x, y, z, 1]; };
@@ -15,7 +16,7 @@ type Part = readonly [x: number, z: number, hw: number, hd: number, y0?: number,
  */
 const PARTS: Record<string, readonly Part[]> = {
   'arch/castle': [[-15.6, 0, 12.4, 16], [15.6, 0, 12.4, 16]], 'arch/castle_bridge': [[-5.1, 0, 0.72, 19.4, -6, 1.6], [5.1, 0, 0.72, 19.4, -6, 1.6]], 'arch/bridge_small': [[-2, 0, 0.2, 8, -4, 1.6], [2, 0, 0.2, 8, -4, 1.6]],
-  'arch/gate': [[-4.7, 0, 1.1, 2], [4.7, 0, 1.1, 2], [-12.6, 0, 4, 3], [12.6, 0, 4, 3]], 'arch/pier_gate': [[-4.5, 0, 0.6], [4.5, 0, 0.6]], 'arch/fountain': [[0, 0, 5.6]], 'rides/flume_station': [[0, 0, 8, 6]], 'arch/barn': [[0, -1, 7, 5]], 'arch/windmill': [[0, 0, 4]], 'arch/bandstand': [[0, 0, 4.6]],
+  'arch/gate': [[-4.7, 0, 1.1, 2], [4.7, 0, 1.1, 2], [-12.6, 0, 4, 3], [12.6, 0, 4, 3]], 'arch/pier_gate': [[-4.5, 0, 0.6], [4.5, 0, 0.6]], 'arch/fountain': [[0, 0, 5.6]], 'rides/flume_station': [[0, 0, 8, 6]], 'rides/kart_gate': [[-5.9, 0, 1.2], [5.9, 0, 1.2]], 'rides/kart_stand': [[0, 0, 5.6, 2.4]], 'rides/sugar_castle': [[0, 0, 5.7]], 'arch/barn': [[0, -1, 7, 5]], 'arch/windmill': [[0, 0, 4]], 'arch/bandstand': [[0, 0, 4.6]],
   'rides/carousel_base': [[0, 0, 9.6]], 'rides/teacups_base': [[0, 0, 12.1]], 'rides/beanstalk': [[0, 0, 5.4]], 'rides/bumper_hall': [[-7.5, 9.3, 6, 0.3, 0, 1], [7.5, 9.3, 6, 0.3, 0, 1], [0, -9.3, 13.3, 0.3], [-13.3, 0, 0.3, 9.3], [13.3, 0, 0.3, 9.3], [0, 0, 13, 9]],
   'rides/coaster_station': [[0, 0, 13, 7]], 'rides/ship_frame': [[0, 0, 7.5, 3.4]], 'rides/ferris_frame': [[0, 0, 9, 6]], 'rides/crystal_gate': [[-4.2, 0, 1.2, 4], [4.2, 0, 1.2, 4]],
   'street/lamp': [[0, 0, 0.24]], 'street/signpost': [[0, 0, 0.2]], 'street/clock': [[0, 0, 0.6]], 'props/tulips': [[0, 0, 0.9]], 'props/mushroom_red': [[0, 0, 0.8]], 'props/lollipops': [[0, 0, 1.3]], 'props/picnic': [], 'props/lifebuoy': [[0, 0, 0.3]], 'props/scarecrow': [[0, 0, 0.4]],
@@ -23,7 +24,7 @@ const PARTS: Record<string, readonly Part[]> = {
 const WALL = /^rides\/(?!crystal)|bridge|fountain|pier_rail/;
 export interface Built { world: World; lamps: { light: PointLight; power: number }[]; missing: string[]; items: { item: Item; y: number; meta: Meta }[] }
 
-export async function buildPark(r: Renderer, models: Models, world: World): Promise<Built> {
+export async function buildPark(r: Renderer, models: Models, world: World, near: Near): Promise<Built> {
   const all: Item[] = [...ITEMS.filter((i) => !/hydrangea|tulips/.test(i.id) || (pathGap(i.x, i.z) > 0.9 && yards(i.x, i.z) > 1.2 && railGap(i.x, i.z) > 3)), ...Object.values(RIDES), ...Object.values(BOOTHS), { id: 'rides/crystal_gate', x: 117, z: -53.2, yaw: Math.PI / 2 - 0.05, y: 2.9 }];
   // 栈桥：一节节拼；边上一圈栏杆（两块台面相接的地方不立）
   for (const d of DECKS) for (let x = d.x0 + 5; x < d.x1; x += 10) for (let z = d.z0 + 5; z < d.z1; z += 10) if (!all.some((i) => i.id === 'arch/pier' && i.x === x && i.z === z)) all.push({ id: 'arch/pier', x, z, yaw: 0, y: FLAT });
@@ -38,7 +39,8 @@ export async function buildPark(r: Renderer, models: Models, world: World): Prom
     const l = got.get(i.id);
     if (!l) continue;
     const y = i.y ?? ground.at(i.x, i.z), s = i.s ?? 1, c = Math.cos(i.yaw), n = Math.sin(i.yaw), m = l.meta;
-    r.addStatic(l.mesh, { matrix: place(i.x, y, i.z, i.yaw, s) });
+    const inst = r.addStatic(l.mesh, { matrix: place(i.x, y, i.z, i.yaw, s) });
+    if (SMALL.test(i.id)) near.add(inst, i.x, i.z, l.meta.max[1] * s);
     items.push({ item: i, y, meta: m });
     for (const t of m.lights ?? []) lamps.push({ light: r.lights.add({ position: local(i, y, t.p), color: [1, 0.66, 0.36], intensity: 0, radius: t.radius * 1.15, shadow: false }), power: t.power });
     const h = (m.max[1] - 0) * s;

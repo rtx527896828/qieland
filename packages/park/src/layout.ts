@@ -84,12 +84,14 @@ function along(id: string, p: Path, from: number, to: number, step: number, off:
 }
 const ring = (id: string, cx: number, cz: number, r: number, n: number, start = 0, inward = true): Item[] => Array.from({ length: n }, (_, i) => { const a = ((start + (360 * i) / n) * Math.PI) / 180; return { id, x: cx + r * Math.sin(a), z: cz + r * Math.cos(a), yaw: inward ? a + Math.PI : a }; });
 const [MAIN, , UP, EAST, SOUTH, WEST, SW, NE, NW, FAR, , MOON, MOON1, MOON2, FIRE, CLIFF, SUGAR] = PATHS as unknown as Path[];
+/** 撒东西时让开的大件：位置、半径 */
+const HOLD = [[231, 123, 9], [159, 143, 9], [192, 114, 3], [217, 124, 3], [213, 160, 3], [178, 136, 3], [238, 154, 3], [193, 135, 3], [178, 122, 3]] as const;
 /** 在一块地里随手撒 n 件：离路、赛道、水槽 off 米以上，彼此隔开 apart 米 */
 function scatter(id: string, n: number, seed: number, x0: number, x1: number, z0: number, z1: number, off = 2, apart = 4, s: readonly [number, number] = [0.85, 1.2]): Item[] {
   const rnd = rng(seed), out: Item[] = [];
   for (let k = 0; k < n * 30 && out.length < n; k++) {
     const x = x0 + (x1 - x0) * rnd(), z = z0 + (z1 - z0) * rnd(), a = rnd() * 6.28, q = s[0] + (s[1] - s[0]) * rnd();
-    if (shore(-60, x, z) < 13 || isleGap(x, z) < off || pathGap(x, z) < off || railGap(x, z) < 6 || Object.values(RIDES).some((r) => Math.hypot(r.x - x, r.z - z) < 11) || out.some((o) => Math.hypot(o.x - x, o.z - z) < apart)) continue;
+    if (shore(-60, x, z) < 13 || isleGap(x, z) < off || pathGap(x, z) < off || railGap(x, z) < 6 || Object.values(RIDES).some((r) => Math.hypot(r.x - x, r.z - z) < 11) || HOLD.some(([a, b, r]) => Math.hypot(a - x, b - z) < r) || out.some((o) => Math.hypot(o.x - x, o.z - z) < apart)) continue;
     out.push({ id, x, z, yaw: a, s: Math.round(q * 100) / 100 });
   }
   return out;
@@ -129,6 +131,10 @@ export const ITEMS: readonly Item[] = [
   // 椒火岛：火山口的石冠、热带植物、路灯
   { id: 'rides/volcano_crown', x: VOLCANO.x, z: VOLCANO.z, yaw: 0, y: 25.2 }, ...along('street/lamp', FIRE!, 10, 130, 15, 0.8), it('street/signpost', -161, 40, 40), it('street/bench', -188, 67, -90), it('props/barrels', -243, 101, 0), it('props/veg_crates', -217, 108, 160),
   ...scatter('rides/banana_palm', 20, 3, -318, -198, -8, 118, 2.2, 6.5), ...scatter('rides/chili_tree', 16, 4, -318, -198, -8, 118, 2, 6.5), ...scatter('rides/fern_big', 34, 5, -318, -198, -8, 118, 1.6, 4),
+  // 糖霜赛道：看台、赛道中间的大蛋糕、棉花糖树、糖果
+  it('rides/kart_stand', 159.2, 143.4, 90), it('rides/sugar_castle', 231, 123, -70), ...along('rides/candy_cane', SUGAR!, 4, 42, 7, 0.7, 1), ...along('rides/candy_cane', SUGAR!, 4, 42, 7, 0.7, -1), it('street/cart_icecream', 155.6, 125, 90), it('street/bin', 154.6, 135, 90),
+  it('props/donut', 192, 114, 160, undefined, 1.5), it('props/icecream', 217, 124, 200, undefined, 1.3), it('props/cupcake', 213, 160, 30, undefined, 1.4), it('props/macarons', 178, 136, 90, undefined, 1.5), it('props/lollipops', 238, 154, -60, undefined, 1.5), it('props/cake', 193, 135, 20, undefined, 1.2), it('props/lollipops', 178, 122, 120, undefined, 1.2),
+  ...scatter('rides/floss_tree', 22, 21, 150, 272, 92, 194, 3.6, 6.5, [0.85, 1.35]), ...scatter('rides/floss_tree_b', 16, 22, 150, 272, 92, 194, 3.4, 6, [0.85, 1.3]), ...scatter('rides/gumdrop', 26, 23, 150, 272, 92, 194, 1.9, 5, [0.6, 1.1]),
   // 石头：河边湖边
   it('props/rock_c', -66, 22, 0), it('props/rock_a', -60, -14, 40), it('props/rock_b', 62, 21, 0), it('props/rock_c', 70, -12, 90), it('props/rock_a', -124, -12, 0), it('props/rock_b', -132, -30, 60), it('props/rock_a', -106, -30, 200), it('props/rock_b', 30, 23.5, 20), it('props/rock_b', -34, 24, 100), it('props/rock_a', 40, -13, 0), it('props/rock_c', -38, -14, 180),
 ];
