@@ -19,16 +19,25 @@ function pick(x: Ctx, pts: V3[], px: number, py: number): number {
 export async function ringToss(x: Ctx): Promise<Ride> {
   const item = BOOTHS.ring, base = frameOf(x, item), booth = await x.models.load('street/booth_ring'), hoop = await x.models.load('rides/brass_ring');
   const necks = Array.from({ length: 9 }, (_, i) => apply(chain(base, seat(booth, `bottle${i}`)), [0, 0.3, 0])), won = new Set<number>(), rings: { i: ReturnType<typeof put>; p: V3; v: V3; live: boolean; tilt: number }[] = [];
-  let left = 0, yaw = 0, pitch = 0, power = 0, charging = false, clock = 0, playing = false, points = 0;
+  let left = 0, yaw = 0, pitch = 0, power = 0, charging = false, clock = 0, playing = false, points = 0, lag = 0;
   const stand = front(item, 3.4), WORTH = [1, 1, 1, 2, 2, 2, 3, 3, 3], eye = (): V3 => apply(base, [0, 1.75, 3.5]);
   const aim = (): V3 => { const c = Math.cos(pitch), s = apply(base, [0, 0, 0]), q = apply(base, [-Math.sin(yaw) * c, Math.sin(pitch), -Math.cos(yaw) * c]); return sub(q, s); };
+  const start = (w: number): { p: V3; v: V3 } => { const d = aim(), v = 2.6 + w * 4.8, e = eye(); return { p: [e[0] + d[0] * 0.5, e[1] - 0.35, e[2] + d[2] * 0.5], v: [d[0] * v, d[1] * v + 1.5, d[2] * v] }; };
+  const catches = (p: V3, vy: number): number => necks.findIndex((n, i) => !won.has(i) && vy < 0 && Math.abs(p[1] - n[1]) < 0.12 && Math.hypot(p[0] - n[0], p[2] - n[2]) < 0.22);
+  /** 用这么大劲扔会飞成什么样、套中哪个（-1 = 套不中） */
+  const fly = (w: number): { path: V3[]; hit: number } => {
+    const { p, v } = start(w), path: V3[] = [];
+    for (let k = 0; k < 90; k++) { v[1] -= 9.81 / 60; for (let j = 0; j < 3; j++) p[j]! += v[j]! / 60; if (k % 3 === 2) path.push([...p]); const hit = catches(p, v[1]); if (hit >= 0) return { path, hit }; if (p[1] < necks[0]![1] - 0.5) break; }
+    return { path, hit: -1 };
+  };
   return {
-    id: 'ring', name: '套圈摊', verb: '买一把圈', at: [{ ...front(item, 3.6), r: 2.2 }], help: '拖动瞄准 · 按住 E / 空格 蓄力，松开扔出去', exit: stand,
+    id: 'ring', name: '套圈摊', verb: '买一把圈', at: [{ ...front(item, 3.6), r: 2.2 }], help: '拖动瞄准 · 按住 E / 空格 蓄力，光点变绿时松开', exit: stand,
     tick(dt) {
+      lag = Math.min(lag + dt, 0.2); const n = Math.floor(lag * 60); lag -= n / 60; // 固定步长：和预测的光点走同一条线
       for (const q of rings) {
-        if (q.live) {
-          q.v[1] -= 9.81 * dt; q.p = [q.p[0] + q.v[0] * dt, q.p[1] + q.v[1] * dt, q.p[2] + q.v[2] * dt]; q.tilt *= Math.exp(-dt * 2);
-          const hit = necks.findIndex((n, i) => !won.has(i) && q.v[1] < 0 && Math.abs(q.p[1] - n[1]) < 0.12 && Math.hypot(q.p[0] - n[0], q.p[2] - n[2]) < 0.17);
+        for (let k = 0; k < n && q.live; k++) {
+          q.v[1] -= 9.81 / 60; q.p = [q.p[0] + q.v[0] / 60, q.p[1] + q.v[1] / 60, q.p[2] + q.v[2] / 60]; q.tilt *= 0.967;
+          const hit = catches(q.p, q.v[1]);
           if (hit >= 0) { won.add(hit); q.live = false; q.p = [necks[hit]![0], necks[hit]![1] - 0.2, necks[hit]![2]]; q.tilt = 0.1; points += WORTH[hit]!; x.sound.coin(); x.hud.pop(`套中！+${WORTH[hit]}`); }
           else if (q.p[1] < base[13]! + 0.4 + (q.p[1] < necks[0]![1] - 0.5 ? 0 : 0) || Math.hypot(q.p[0] - item.x, q.p[2] - item.z) > 9) { q.live = false; x.sound.clack(); if (playing) x.hud.pop('没套住', false); }
         }
@@ -36,22 +45,29 @@ export async function ringToss(x: Ctx): Promise<Ride> {
       }
     },
     stop() { playing = false; charging = false; },
-    enter() { for (const q of rings) x.r.removeInstance(q.i); rings.length = 0; won.clear(); left = 8; points = 0; yaw = 0; pitch = 0.2; power = 0; clock = 0; playing = true; x.hud.title('套圈摊', '八个圈，越远越值钱'); },
+    // 远的先套：该偏到哪儿、抬多高、使多大劲
+    aid() {
+      const i = [6, 7, 8, 3, 4, 5, 0, 1, 2].find((q) => !won.has(q)) ?? 0, was = [yaw, pitch] as const, e = eye(), n = necks[i]!, c = apply(base, [0, 0, 0]), f = sub(apply(base, [0, 0, -1]), c), g = sub(apply(base, [-1, 0, 0]), c), v = sub(n, e);
+      let best = [0, 0, 0, 0]; const to = Math.atan2(dot(v, g), dot(v, f));
+      for (let p = 0.6; p > 0 && !best[3]; p -= 0.05) for (let w = 0; w <= 1; w += 0.01) { yaw = to; pitch = p; if (fly(w).hit === i) { let k = w; while (k < 1 && fly(k + 0.01).hit === i) k += 0.01; best = [to - was[0], p - was[1], (w + k) / 2, 1]; break; } }
+      [yaw, pitch] = was; return [...best, clock];
+    },
+    enter() { for (const q of rings) x.r.removeInstance(q.i); rings.length = 0; won.clear(); left = 8; points = 0; yaw = 0; pitch = 0.46; power = 0; clock = 0; playing = true; x.hud.title('套圈摊', '八个圈，越远越值钱'); },
     step(dt, c) {
       yaw = clamp(yaw - c.lookX * 0.45 - c.mx * dt * 0.4, -0.6, 0.6); pitch = clamp(pitch - c.lookY * 0.45 + c.mz * dt * 0.3, -0.1, 0.6);
-      if (left > 0 && c.hold && clock <= 0) { charging = true; power = Math.min(1, power + dt * 0.85);
-        // 画出这一下会落到哪儿：一串小光点
-        const d = aim(), v = 2.6 + power * 4.4, e = eye(), o: V3 = [e[0] + d[0] * 0.5, e[1] - 0.35, e[2] + d[2] * 0.5];
-        for (let k = 2; k < 16; k++) { const q = k * 0.055, y = o[1] + (d[1] * v + 1.5) * q - 4.905 * q * q; if (y < necks[0]![1] - 0.4) break; x.r.particles.emit({ position: [o[0] + d[0] * v * q, y, o[2] + d[2] * v * q], velocity: [0, 0, 0], life: 0.05, size: 0.022, color: [1, 0.9, 0.55, 0.9], shape: 'dot' }); }
+      if (left > 0 && c.hold && clock <= 0) { charging = true; power = Math.min(1, power + dt * 0.5);
+        // 画出这一下会落到哪儿：一串小光点，套得中就变绿
+        const { path, hit } = fly(power), ok = hit >= 0;
+        path.forEach((p, k) => x.r.particles.emit({ position: p, velocity: [0, 0, 0], life: 0.05, size: ok ? 0.036 : k === path.length - 1 ? 0.04 : 0.024, color: ok ? [0.35, 2, 0.5, 1] : [1.6, 1.35, 0.8, 0.95], shape: 'dot' }));
       }
       else if (charging) {
-        charging = false; left--; clock = 0.5; const d = aim(), v = 2.6 + power * 4.4, e = eye();
-        rings.push({ i: put(x, hoop), p: [e[0] + d[0] * 0.5, e[1] - 0.35, e[2] + d[2] * 0.5], v: [d[0] * v, d[1] * v + 1.5, d[2] * v], live: true, tilt: 0.5 }); power = 0; x.sound.whoosh();
+        charging = false; left--; clock = 0.5; const o = start(power);
+        rings.push({ i: put(x, hoop), p: o.p, v: o.v, live: true, tilt: 0.5 }); power = 0; x.sound.whoosh();
       }
       clock -= dt; x.hud.meter('力道', power); x.hud.score(`圈 ${left}　得分 ${points}`);
       if (left === 0 && clock < -1.8) { playing = false; x.hud.result({ ride: 'ring', name: '套圈摊', medal: medal(points, 2, 5, 9), lines: [`套中 ${won.size} 个，${points} 分`] }); return null; }
       const e = eye(), d = aim(); x.player.puppet.act = 'idle'; x.player.puppet.update(dt, pose(apply(base, [0.9, 0, 3.3]), item.yaw + Math.PI + yaw * 0.5));
-      return { eye: e, look: [e[0] + d[0] * 4, e[1] + d[1] * 4 - 0.4, e[2] + d[2] * 4], fov: 58, stiff: 14 };
+      return { eye: e, look: [e[0] + d[0] * 4, e[1] - 0.75 + (d[1] - 0.44) * 2, e[2] + d[2] * 4], fov: 58, stiff: 14 };
     },
   };
 }

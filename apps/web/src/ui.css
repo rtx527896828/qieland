@@ -12,7 +12,7 @@
 .score.on{opacity:1}
 .meter{position:absolute;left:50%;bottom:calc(13vh + var(--safe-b));transform:translateX(-50%);width:min(320px,60vw);opacity:0;transition:.2s;text-align:center;text-shadow:0 1px 8px rgba(30,8,40,.8)}
 .meter.on{opacity:1}.bar{position:relative;height:14px;margin-top:.4em;border-radius:9px;background:rgba(43,22,54,.72);overflow:hidden;box-shadow:0 0 0 2px rgba(255,244,223,.75)}
-.bar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,var(--rose),var(--gold))}.bar u{position:absolute;top:0;bottom:0;background:rgba(150,220,130,.65)}
+.bar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,var(--rose),var(--gold));border-right:3px solid #fff}.bar u{position:absolute;z-index:1;top:0;bottom:0;background:rgba(120,225,110,.62);box-shadow:0 0 0 2px rgba(240,255,225,.75) inset}
 .help{position:absolute;left:50%;bottom:calc(18px + var(--safe-b));transform:translateX(-50%);opacity:0;transition:.4s;font-size:.86em;padding:.4em 1.1em;border-radius:99px;background:rgba(43,22,54,.66);width:max-content;max-width:92vw;text-align:center}.help.on{opacity:.95}
 .pops{position:absolute;left:0;right:0;top:34vh;text-align:center}.pops b{position:absolute;left:0;right:0;font:700 1.9em/1 var(--sans);animation:pop 1s forwards;text-shadow:0 2px 14px rgba(30,8,40,.75)}.pops b.no{color:#ffd0c8;font-size:1.4em}
 @keyframes pop{0%{opacity:0;transform:scale(.6)}14%{opacity:1;transform:scale(1.12)}24%{transform:scale(1)}70%{opacity:1}100%{opacity:0;transform:translateY(-34px)}}

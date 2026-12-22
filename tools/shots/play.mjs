@@ -2,13 +2,13 @@
 import { openPage } from './remote.mjs';
 const BOTS = {
   carousel: `(s, t, c) => { c.hold = c.act = (s.v ?? 1) > 0.15 && !(window.__rest && (s.v < 0.6)); window.__rest = s.v < 0.2 ? true : s.v > 0.6 ? false : window.__rest; }`,
-  ferris: `(s, t, c) => { c.lookX = 0.01; c.act = Math.floor(t * 40) % 300 === 0; }`,
+  ferris: `(s, t, c, g) => { const [y, p, z, q] = g.riding.aid(); c.lookX = -y * q * 0.2; c.lookY = -p * q * 0.2; c.zoom = Math.max(-1, Math.min(1, -Math.log(z || 1) * 2)); c.act = t > 3 && Math.abs(y) + Math.abs(p) < 0.01 && (Math.abs(z - 1) < 0.1 || (q > 8.9 && z > 1)); }`,
   teacups: `(s, t, c) => { c.act = s.v > 0.93; }`,
   coaster: `(s, t, c) => { c.hold = s.label === '浮起来了！'; }`,
-  beanstalk: `(s, t, c) => { const d = (window.__h ?? 0) - s.v; window.__h = s.v; c.act = d > 0.008 && s.v < 0.47; }`,
+  beanstalk: `(s, t, c, g) => { const [f, h] = g.riding.aid(); c.act = f > 0 && h < 2.2; }`,
   ship: `(s, t, c) => { c.act = Math.abs(s.v - 0.5) < 0.03; }`,
-  bumper: `(s, t, c) => { c.mz = 1; c.mx = Math.sin(t * 0.7); }`,
-  ring: `(s, t, c) => { const n = Math.floor(t / 3), k = t % 3, w = [0.3, 0.45, 0.6, 0.7, 0.8, 0.9, 1, 1.1][n % 8]; c.hold = k > 1 && k < 1 + w; }`,
+  bumper: `(s, t, c, g) => { const [hunt, a] = g.riding.aid(); c.mz = 1; c.mx = hunt ? Math.max(-1, Math.min(1, -a * 1.6)) : Math.sin(t * 1.3); c.run = true; }`,
+  ring: `(s, t, c, g) => { const n = Math.floor(t * 40 + 0.5), z = n % 6, on = window.__on; if (n === 0) window.__on = window.__a = 0; if (z === 0 && !on) window.__a = g.riding.aid(); if (!window.__a) return; const [y, p, w, , k] = window.__a; if (on) { c.hold = s.v < w - 0.012; if (!c.hold) window.__on = 0; } else if (z === 1) { c.lookX = -y / 0.45; c.lookY = -p / 0.45; } else if (z === 2 && k < -1.2 && Math.abs(y) + Math.abs(p) < 0.01) { window.__on = 1; c.hold = true; } }`,
   whack: `(s, t, c) => { const k = Math.floor(t * 8); c.act = Math.floor(t * 40) % 5 === 0; c.mx = [1, 0, -1, 0][k % 4]; c.mz = [0, 1, 0, -1][Math.floor(k / 3) % 4]; }`,
   claw: `(s, t, c) => { const k = t % 13, n = Math.floor(t / 13); c.mx = k < [0.55, 1.3, 1.9][n % 3] ? 1 : 0; c.mz = k < [0, 0.5, 0.9][n % 3] ? -1 : 0; c.act = k > 5 && k < 5.03; }`,
   train: `(s, t, c) => { c.act = t > 60; }`,

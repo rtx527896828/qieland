@@ -32,4 +32,9 @@ describe('走路', () => {
     expect(p[2]).toBeGreaterThan(SPAWN.z - 2.6); expect(p[0]).toBeGreaterThan(SPAWN.x + 1);
   });
   it('广场是平的', () => { for (let a = 0; a < 6; a += 0.5) expect(ground.at(HUB.x + 20 * Math.sin(a), HUB.z + 20 * Math.cos(a))).toBeCloseTo(ground.at(HUB.x, HUB.z), 1); });
+  it('走不进海里', () => {
+    const w = new World(ground); let p: [number, number, number] = [SPAWN.x, 2.4, SPAWN.z];
+    for (let k = 0; k < 400; k++) { const [x, z] = w.move(p, 0.01, 0.15); p = [x, w.floor(x, z, p[1]), z]; }
+    expect(p[1]).toBeGreaterThan(-0.1); expect(p[2]).toBeGreaterThan(184);
+  });
 });

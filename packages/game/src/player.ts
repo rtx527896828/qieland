@@ -15,9 +15,12 @@ export interface Controls {
 }
 export const idle = (): Controls => ({ mx: 0, mz: 0, run: false, jump: false, act: false, view: false, hold: false, up: false, lookX: 0, lookY: 0, zoom: 0, px: 0, py: 0, click: false, touch: false });
 
+/** 推杆的方向换成世界里的朝向：上 = 镜头看的方向（背对镜头走远），右 = 画面右边 */
+export const heading = (camYaw: number, mx: number, mz: number): number => camYaw + Math.PI - Math.atan2(mx, mz);
+
 export class Player {
   p: V3; yaw: number; v = 0; vy = 0; onGround = true;
-  camYaw: number; camPitch = 0.16; dist = 5; private lookIdle = 9; private reach = 1; dizzy = 0; busy: 'cheer' | 'wave' | 'dance' | null = null;
+  camYaw: number; camPitch = 0.16; dist = 5; private lookIdle = 9; private reach = 1; private lift = 0; dizzy = 0; busy: 'cheer' | 'wave' | 'dance' | null = null;
   /** 落地、迈步（给声音和尘土用） */
   onStep: ((kind: 'step' | 'land' | 'jump', p: V3, speed: number) => void) | null = null;
   private stepAt = 0;
@@ -33,7 +36,7 @@ export class Player {
     if (m > 0.05) this.busy = null;
     let want = m * (c.run ? 7.4 : 3.6), dir = this.yaw;
     if (m > 0.05) {
-      dir = Math.atan2(mx, -mz) * -1 + this.camYaw + Math.PI; // 屏幕的"前" = 镜头看的方向
+      dir = heading(this.camYaw, mx, mz); // 屏幕的"前" = 镜头看的方向
       if (this.dizzy > 0) { dir += Math.sin(t * 2.2) * 0.9 * Math.min(1, this.dizzy / 3); want *= 0.6; }
       this.yaw += wrap(dir - this.yaw) * (1 - Math.exp(-dt * 11));
     }
@@ -57,12 +60,17 @@ export class Player {
     this.lookIdle = c.lookX || c.lookY ? 0 : this.lookIdle + dt;
     this.camYaw -= c.lookX; this.camPitch = clamp(this.camPitch + c.lookY, -0.32, 1.15); this.dist = clamp(this.dist * (1 + c.zoom * 0.12), 2.6, 11);
     // 往前走、手没在转镜头：镜头慢慢绕回背后；朝着镜头走时不绕
-    if (this.lookIdle > 1 && this.v > 1) { const d = wrap(this.yaw + Math.PI - this.camYaw); this.camYaw += Math.sin(d) * (Math.abs(d) > 2.4 ? 0.1 : 0.9) * dt; this.camPitch += (0.16 - this.camPitch) * dt * 0.25; }
+    if (this.lookIdle > 1 && this.v > 1) { const d = -Math.atan2(c.mx, c.mz); if (Math.abs(d) < 2.4 && (c.mx || c.mz)) this.camYaw += Math.sin(d) * 0.9 * dt; this.camPitch += (0.16 - this.camPitch) * dt * 0.25; }
     const s = this.puppet.scale, look: V3 = [this.p[0], this.p[1] + 1.25 * s, this.p[2]], q = Math.cos(this.camPitch), d = this.dist * (0.55 + 0.45 * s);
     const eye: V3 = [look[0] + Math.sin(this.camYaw) * q * d, look[1] + Math.sin(this.camPitch) * d, look[2] + Math.cos(this.camYaw) * q * d];
     const k = this.world.reach(look, eye);
     this.reach = k < this.reach ? k : mix(this.reach, k, 1 - Math.exp(-dt * 3)); // 收得快、放得慢
     const e = this.reach;
-    return { eye: [look[0] + (eye[0] - look[0]) * e, look[1] + (eye[1] - look[1]) * e + (1 - e) * 0.25, look[2] + (eye[2] - look[2]) * e], look, fov: 54 + clamp(this.v - 4, 0, 4) * 1.2, stiff: 16 };
+    const ex = look[0] + (eye[0] - look[0]) * e, ez = look[2] + (eye[2] - look[2]) * e;
+    // 不陷进坡里：镜头到人这一路上的地面都要在视线下面
+    let ey = look[1] + (eye[1] - look[1]) * e + (1 - e) * 0.25;
+    for (const t of [0.5, 0.75, 1]) { const g = this.world.floor(look[0] + (ex - look[0]) * t, look[2] + (ez - look[2]) * t, look[1] + 1) + 0.42; ey = Math.max(ey, look[1] + (g - look[1]) / t); }
+    this.lift += (ey - this.lift) * (Math.abs(ey - this.lift) > 3 ? 1 : 1 - Math.exp(-dt * 12));
+    return { eye: [ex, Math.max(this.lift, this.world.floor(ex, ez, look[1] + 1) + 0.25), ez], look, fov: 54 + clamp(this.v - 4, 0, 4) * 1.2, stiff: 16 };
   }
 }

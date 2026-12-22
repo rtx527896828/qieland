@@ -1,5 +1,5 @@
 // 热闹：喷泉的水、火车和烟囱的烟、傍晚的花车巡游、入夜的烟花。
-import { createFireworks } from '@dream/nature';
+import { createFireworks } from './fireworks';
 import { HUB, clamp, rng, wrap, type V3 } from '@qie/park';
 import { Puppet, pose } from './puppet';
 import { chain, put, seat, spin, type Ctx } from './rides/ride';
@@ -20,14 +20,13 @@ export async function createShow(x: Ctx, items: { item: Item; y: number; meta: M
   const join = async (kind: string, back: number, side: number, hat?: string): Promise<void> => { const d = new Puppet(x.r, await x.models.load(`cast/${kind}`)); if (hat && x.models.has(`hats/${hat}`)) d.wear(await x.models.load(`hats/${hat}`)); troupe.push({ d, back, side, p: [0, 0, 0], yaw: 0 }); };
   await Promise.all([join('eggplant', 0, 0, 'hat_captain'), join('eggplant_giant', 6.5, 0), join('tomato', 3, -1.8, 'hat_party'), join('carrot', 3, 1.8, 'hat_crown'), join('mushroom', 11, -1.7), join('pumpkin', 11, 0), join('avocado', 11, 1.7), join('chili', 13.6, -1.7, 'hat_wizard'), join('onion', 13.6, 0), join('croissant', 13.6, 1.7, 'hat_chef'), join('broccoli', 16.2, -1.2), join('pea', 16.2, 1.2, 'hat_flower')]);
   const castle = items.find((i) => i.item.id === 'arch/castle'), tips: V3[] = Object.entries(castle?.meta.sockets ?? {}).filter(([k]) => k.startsWith('fire')).map(([, s]) => local(castle!.item, castle!.y, s.p));
-  const spots: V3[] = [[-52, 78, -110], [48, 86, -118], [0, 104, -128], [-22, 92, -90], [30, 74, -96], [80, 70, -60]];
-  const fire = createFireworks(x.r, spots, rnd, (d) => x.sound.bang(d));
+  const fire = createFireworks(x.r, rnd, (d) => x.sound.bang(d));
   const fountain = items.find((i) => i.item.id === 'arch/fountain'), fs = fountain?.meta.sockets ?? {}, stacks = items.filter((i) => /shop_[148]$/.test(i.item.id)).map((i): V3 => [i.item.x + (i.item.x > 0 ? 6 : -6), i.y + i.meta.max[1] - 0.3, i.item.z + 3]);
   const emit = x.r.particles.emit.bind(x.r.particles), lum = (): number => 0.12 + 0.88 * (1 - x.dark());
   onSmoke((p, v) => { const k = lum(); for (let i = 0; i < 3; i++) emit({ position: [p[0], p[1] + i * 0.1, p[2]], velocity: [(rnd() - 0.5) * 0.4, 1.4 + rnd(), (rnd() - 0.5) * 0.4], life: 2.6 + rnd(), size: 0.22, sizeEnd: 1 + v * 0.05, color: [0.95 * k, 0.93 * k, 0.97 * k, 0.55], colorEnd: [k, k, k, 0], gravity: -0.3, drag: 0.7, shape: 'dot', rotation: rnd() * 6 }); });
   // 风车的叶片
   const mill = items.find((i) => i.item.id === 'arch/windmill'), sails = mill && x.models.has('arch/windmill_sails') ? put(x, await x.models.load('arch/windmill_sails')) : null, hub = mill ? chain(pose([mill.item.x, mill.y, mill.item.z], mill.item.yaw), seat({ meta: mill.meta } as Loaded, 'axle')) : null; let turn = 0;
-  let s = -1, wet = 0, puff = 0, confetti = 0, clap = 0;
+  let s = -1, wet = 0, puff = 0, confetti = 0, clap = 0, firing = false;
   return {
     get marching() { return s >= 0; },
     update(dt, hour) {
@@ -58,8 +57,7 @@ export async function createShow(x: Ctx, items: { item: Item; y: number; meta: M
         }
       }
       for (const t of troupe) { t.d.inst.visible = s >= 0; if (t.d.hat) t.d.hat.inst.visible = s >= 0; }
-      if (hour >= FIRE.from && hour < FIRE.to) { fire.update(dt, x.cam.eye); for (const t of tips) if (rnd() < dt * 26) emit({ position: t, velocity: [(rnd() - 0.5) * 3, 5 + rnd() * 5, (rnd() - 0.5) * 3], life: 1.2, size: 0.12, color: [2.4, 1.6, 0.7, 1], colorEnd: [1, 0.3, 0.1, 0], gravity: 6, additive: 1, stretch: 0.06, shape: 'spark' }); }
-
+      if (hour >= FIRE.from && hour < FIRE.to) { if (!firing) { firing = true; fire.reset(); x.hud.title('夜空烟花', '往城堡那边看'); } fire.update(dt, x.cam.eye); for (const t of tips) if (rnd() < dt * 26) emit({ position: t, velocity: [(rnd() - 0.5) * 3, 5 + rnd() * 5, (rnd() - 0.5) * 3], life: 1.2, size: 0.12, color: [2.4, 1.6, 0.7, 1], colorEnd: [1, 0.3, 0.1, 0], gravity: 6, additive: 1, stretch: 0.06, shape: 'spark' }); } else firing = false;
     },
   };
 }

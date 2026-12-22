@@ -91,7 +91,7 @@ export function cover(x: number, z: number, y: number, slope: number, out: Float
     put(7, red);
   }
   if (z > 77 && z < 150) put(7, ss(4.9, 5.15, Math.abs(x)) * ss(9.4, 9.1, Math.abs(x)));
-  if (z > 160 && z < 186 && Math.abs(x) < 26) { const d = Math.hypot(x, z - 173); put(7, Math.max(ss(6.6, 6.3, d) * ss(4.6, 4.9, d), ss(12, 11.7, d) * ss(9.4, 9.7, d))); }
+  if (z > 158 && z < 179 && Math.abs(x) < 26) { const d = Math.hypot(x, z - 169); put(7, Math.max(ss(5.6, 5.3, d) * ss(3.6, 3.9, d), ss(9.6, 9.3, d) * ss(7.4, 7.7, d))); }
   if (Math.hypot(x - 58, z - 110) < 14) { const d = Math.hypot(x - 58, z - 110); put(7, ss(11.4, 11.7, d)); }
   if (Math.abs(x) < 22 && Math.abs(z + 56) < 6.5) put(7, ss(0.3, 0, Math.abs(Math.abs(z + 56) - 4.6) - 0.5));
 }
@@ -99,7 +99,7 @@ export function cover(x: number, z: number, y: number, slope: number, out: Float
 export function yards(x: number, z: number, pave?: 0 | 1 | 2): number {
   const box = (cx: number, cz: number, hw: number, hd: number): number => Math.max(Math.abs(x - cx) - hw, Math.abs(z - cz) - hd), disc = (cx: number, cz: number, r: number): number => Math.hypot(x - cx, z - cz) - r;
   let d = 60;
-  if (pave !== 1 && pave !== 2) d = Math.min(d, disc(HUB.x, HUB.z, HUB.r), box(0, 173, 26, 13), box(0, -56, 22, 6.5), disc(58, 110, 14), disc(104, 121.5, 14), box(150, 28, 15, 14), box(98, 52, 18, 15), box(0, 118, 9, 32));
+  if (pave !== 1 && pave !== 2) d = Math.min(d, disc(HUB.x, HUB.z, HUB.r), box(0, 169, 26, 10), box(0, -56, 22, 6.5), disc(58, 110, 14), disc(104, 121.5, 14), box(150, 28, 15, 14), box(98, 52, 18, 15), box(0, 118, 9, 32));
   if (pave !== 0 && pave !== 2) d = Math.min(d, box(78, -34, 16, 9));
   if (pave !== 0 && pave !== 1) d = Math.min(d, disc(-74, 104, 12), disc(-112, -72, 13), box(-100, 36, 12, 8), disc(-128, 62, 8));
   return d;

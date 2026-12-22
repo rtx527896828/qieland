@@ -9,13 +9,13 @@ export const LAKE = { x: 0, z: 5, a: 74, b: 17.5 };
 export const RIVER: Pt[] = smooth2([[-62, 4], [-88, -6], [-116, -22], [-146, -20], [-176, -34], [-214, -44], [-250, -50]]);
 export const CASTLE = { x: 0, z: -80, y: 12 };
 export const MOUNT = { x: 120, z: -86 };
-export const SPAWN = { x: 0, z: 178, yaw: Math.PI };
+export const SPAWN = { x: 0, z: 175, yaw: Math.PI };
 
 /** 路：折线、多宽、铺什么。0 = 奶油铺石，1 = 紫灰铺石，2 = 碎石 */
 export interface Path { line: Pt[]; w: number; pave: 0 | 1 | 2 }
 const path = (w: number, pave: 0 | 1 | 2, ...p: Pt[]): Path => ({ line: smooth2(p, 8), w, pave });
 export const PATHS: readonly Path[] = [
-  path(14, 0, [0, 186], [0, 150], [0, 110], [0, 74]),
+  path(14, 0, [0, 172], [0, 150], [0, 110], [0, 74]),
   path(9, 0, [0, 30], [0, 22]),
   path(9, 0, [0, -13], [0, -30], [0, -50], [0, -62], [0, -100]),
   path(7, 0, [22, 52], [48, 47], [84, 50], [128, 52], [170, 52], [200, 52]),                 // 东：海港大街

@@ -10,7 +10,7 @@ export function createCurbs(r: Renderer, pal: Palette, ground: Ground): void {
   const disc = (x: number, z: number, q: number): void => void lines.push(Array.from({ length: 97 }, (_, i) => [x + q * Math.sin((i / 96) * Math.PI * 2), z + q * Math.cos((i / 96) * Math.PI * 2)]));
   const box = (x: number, z: number, w: number, d: number): void => void lines.push([[x - w, z - d], [x + w, z - d], [x + w, z + d], [x - w, z + d], [x - w, z - d]]);
   disc(HUB.x, HUB.z, HUB.r); disc(58, 110, 14); disc(104, 121.5, 14); disc(-74, 104, 12); disc(-112, -72, 13); disc(-128, 62, 8);
-  box(0, 173, 26, 13); box(0, -56, 22, 6.5); box(150, 28, 15, 14); box(98, 52, 18, 15); box(0, 118, 9, 32); box(78, -34, 16, 9); box(-100, 36, 12, 8);
+  box(0, 169, 26, 10); box(0, -56, 22, 6.5); box(150, 28, 15, 14); box(98, 52, 18, 15); box(0, 118, 9, 32); box(78, -34, 16, 9); box(-100, 36, 12, 8);
   // 按 60 米一片分开建：看不见的整片不画
   const tiles = new Map<string, { P: number[]; N: number[]; I: number[] }>();
   for (const line of lines) {

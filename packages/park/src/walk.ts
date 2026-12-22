@@ -5,7 +5,7 @@ import { clamp, type V3 } from './math';
 export interface Block { x: number; z: number; /** 圆柱半径；或盒子半宽、半深加朝向 */ r?: number; hw?: number; hd?: number; yaw?: number; y0: number; y1: number; /** 镜头要不要躲它（细柱子不用） */ cam?: boolean }
 /** 台面：给位置，返回那儿的高度；不在台面上返回 null */
 export interface Deck { x0: number; x1: number; z0: number; z1: number; y(x: number, z: number): number | null }
-const CELL = 10, STEP = 0.62;
+const CELL = 10, STEP = 0.62, WADE = -0.05; // 最多湿个脚
 
 export class World {
   private readonly cells = new Map<number, Block[]>();
@@ -50,9 +50,9 @@ export class World {
           x = b.x + du * c + dv * s; z = b.z - du * s + dv * c;
         }
       }
-      // 水深过腰、坡太陡：不让过去
+      // 往水里走、坡太陡：不让过去（已经在水里的可以往岸上走）
       const f = this.floor(x, z, p[1]);
-      if (f < -0.35 || (f - p[1] > STEP && f - this.floor(x - dx / n, z - dz / n, p[1]) > 0.5)) { x -= dx / n; z -= dz / n; }
+      if ((f < WADE && f < this.floor(x - dx / n, z - dz / n, p[1])) || (f - p[1] > STEP && f - this.floor(x - dx / n, z - dz / n, p[1]) > 0.5)) { x -= dx / n; z -= dz / n; }
     }
     return [x, z];
   }

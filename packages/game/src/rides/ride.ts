@@ -23,6 +23,8 @@ export interface Ride {
   enter(gate: number): void;
   /** 半路下来（或结束后）：场上的部分回到没人玩的样子 */
   stop(): void;
+  /** 自动玩家用：这一刻高手会看什么（各项目自己定） */
+  aid?(): number[];
   /** 有第二个镜头，按 V 换 */
   readonly views?: boolean;
   step(dt: number, c: Controls): View | null;

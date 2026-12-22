@@ -1,5 +1,5 @@
 // 摩天轮：转一圈看全园，手里一台相机。每次给一个题目，框住它按快门：越居中、大小越合适分越高。
-import { RIDES, clamp, sub, unit, dot, type V3 } from '@qie/park';
+import { RIDES, clamp, sub, unit, dot, wrap, type V3 } from '@qie/park';
 import { apply, shift, type Puppet } from '../puppet';
 import { chain, frameOf, medal, posOf, put, seat, spin, type Ctx, type Ride } from './ride';
 
@@ -23,6 +23,11 @@ export async function ferris(x: Ctx): Promise<Ride> {
       pods.forEach((p, i) => { const m = cabin(i); p.inst.setMatrix(m); if (p.rider) { p.rider.act = 'sit'; p.rider.update(dt, chain(m, seat(p.l, 'rider1')), { look: Math.sin(x.now() * 0.5 + i) * 0.6 }); } });
     },
     stop() { riding = false; x.sound.song(null); },
+    aid() {
+      const q = TARGETS[order[done.length] ?? -1]; if (!q) return [0, 0, 1, 1];
+      const m = cabin(mine), e = apply(m, [0, -1.12, 0]), v = sub(q.p, [e[0] + Math.sin(yaw) * 1.45, e[1], e[2] + Math.cos(yaw) * 1.45]), L = Math.hypot(...v);
+      return [wrap(Math.atan2(v[0], v[2]) - yaw), Math.asin(v[1] / L) - pitch, (58 * Math.PI) / 360 / (Math.atan(q.size / 2 / L) / 0.62) / zoom, zoom];
+    },
     enter() {
       riding = true; t = 0; zoom = 1; pitch = 0.1; done = []; from = a; shoot = 0;
       // 离登车台最近的那一舱
@@ -34,7 +39,7 @@ export async function ferris(x: Ctx): Promise<Ride> {
     step(dt, c) {
       t += dt; shoot = Math.max(0, shoot - dt);
       const m = cabin(mine), k = 1 / zoom;
-      yaw -= c.lookX * k; pitch = clamp(pitch - c.lookY * k, -0.9, 0.8); zoom = clamp(zoom * (1 - c.zoom * 0.12), 1, 4.5);
+      yaw -= c.lookX * k; pitch = clamp(pitch - c.lookY * k, -0.9, 0.8); zoom = clamp(zoom * (1 - c.zoom * 0.12), 1, 9);
       yaw -= c.mx * dt * k; pitch = clamp(pitch + c.mz * dt * k * 0.7, -0.9, 0.8);
       x.player.puppet.act = 'sit'; x.player.puppet.update(dt, chain(m, seat(pods[mine]!.l, 'rider0')));
       const eye = apply(m, [0, -1.12, 0]), dir: V3 = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];

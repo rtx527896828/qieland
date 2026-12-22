@@ -53,7 +53,7 @@ export function plantSpots(ground: Ground): TreeSpot<Kind>[] {
     if (x > 26 && z > 62) kind = pick < 0.62 ? 'peach' : pick < 0.85 ? 'broadleaf' : 'elm';        // 甜品园：花树
     else if (x < -52 && z > 0) kind = pick < 0.58 ? 'maple' : pick < 0.86 ? 'broadleaf' : 'pine'; // 收成林：红叶
     else if (z < -96 || x > 60) kind = pick < 0.5 ? 'pine' : pick < 0.8 ? 'elm' : 'broadleaf';
-    if (inland(x, z) > -10 && pick < 0.5) kind = 'willow';
+    if (inland(x, z) > -9 && gap > 11 && pick < 0.5) kind = 'willow';
     if (Math.abs(x) < 30 && z > 80 && pick < 0.3) kind = 'peach';
     out.push({ x, y: y - 0.05, z, k: (kind === 'peach' ? 0.1 : 0.05) + k * 0.55, kind });
   }

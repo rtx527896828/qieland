@@ -13,6 +13,7 @@ export async function bumper(x: Ctx): Promise<Ride> {
   const crown = put(x, crownL);
   let king = 1, safe = 0, riding = false, t = 0, start = 0, camYaw = 0, shake = 0, reign = 0, longest = 0;
   const gx = item.x, gz = item.z + 12.4;
+  const toKing = (): number => { const m = cars[0]!, k = cars[king]!; return wrap(Math.atan2(k.x + k.vx * 0.35 - m.x, k.z + k.vz * 0.35 - m.z) - m.yaw); };
   const drive = (c: Car, gas: number, turn: number, dt: number, top: number): void => {
     c.hit = Math.max(0, c.hit - dt);
     const f = [Math.sin(c.yaw), Math.cos(c.yaw)] as const, v = c.vx * f[0] + c.vz * f[1], side = c.vx * f[1] - c.vz * f[0];
@@ -60,6 +61,7 @@ export async function bumper(x: Ctx): Promise<Ride> {
       });
     },
     stop() { riding = false; x.sound.song(null); },
+    aid: () => [king === 0 ? 0 : 1, toKing(), Math.hypot(cars[king]!.x - cars[0]!.x, cars[king]!.z - cars[0]!.z)],
     enter() {
       riding = true; t = 0; start = 3; reign = longest = 0; king = 1 + Math.floor(Math.random() * 7);
       cars.forEach((c, i) => { c.x = ((i % 4) - 1.5) * 5.4; c.z = i < 4 ? 5.4 : -5.4; c.yaw = i < 4 ? Math.PI : 0; c.vx = c.vz = c.score = 0; }); camYaw = cars[0]!.yaw;
@@ -69,6 +71,8 @@ export async function bumper(x: Ctx): Promise<Ride> {
       const me = cars[0]!;
       if (start > 0) { const b = Math.ceil(start); start -= dt; if (Math.ceil(start) !== b) { x.hud.pop(start > 0 ? String(Math.ceil(start)) : '开撞！'); x.sound.chime(start > 0 ? 0 : 7); } }
       else { t += dt; drive(me, clamp(c.mz + (c.touch ? 0.0 : 0), -0.7, 1), clamp(-c.mx, -1, 1) * 1.15, dt, c.run ? 6.1 : 5.6); cars[king]!.score += dt; if (king === 0) { reign += dt; longest = Math.max(longest, reign); } else reign = 0; }
+      // 车前一串金点指着戴皇冠的那辆
+      if (king !== 0) { const k = cars[king]!, l = Math.hypot(k.x - me.x, k.z - me.z) || 1; for (let i = 0; i < 4; i++) { const q = 1.5 + i * 0.42; if (q > l - 1) break; x.r.particles.emit({ position: apply(base, [me.x + ((k.x - me.x) / l) * q, 0.95, me.z + ((k.z - me.z) / l) * q]), velocity: [0, 0, 0], life: 0.05, size: 0.15 - i * 0.022, color: [2.2, 1.5, 0.35, 0.95], shape: 'dot' }); } }
       const rank = 1 + cars.filter((q) => q !== me && q.score > me.score).length;
       x.hud.score(`戴冠 ${me.score.toFixed(1)} 秒　第 ${rank} 名　还剩 ${Math.max(0, Math.ceil(TIME - t))} 秒`);
       if (t > TIME) {

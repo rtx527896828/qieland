@@ -36,7 +36,7 @@ export interface Game { r: Renderer; sky: Sky; pal: Palette; models: Models; bui
 export async function createGame(canvas: HTMLCanvasElement, o: GameOptions): Promise<Game> {
   const stage = o.onStage ?? (() => {}), t0 = performance.now(), took: Record<string, number> = {}, mark = (n: string): void => { took[n] = Math.round(performance.now() - t0); };
   stage('点灯', 0.05);
-  const r = await Renderer.create(await createGpuContext(canvas), { onError: o.onError ?? console.error, ...o.quality?.options });
+  const r = await Renderer.create(await createGpuContext(canvas), { onError: o.onError ?? console.error, maxParticles: o.phone ? 5000 : 14000, ...o.quality?.options });
   applyLook(r);
   const [pal, { ground, control }] = await Promise.all([createPalette(r, o.base), loadGround(o.base)]);
   mark('palette');
@@ -70,7 +70,7 @@ export async function createGame(canvas: HTMLCanvasElement, o: GameOptions): Pro
   setHour(o.hour ?? 16);
   stage('叫醒玩偶', 0.85);
   const hero = new Puppet(r, await models.load('cast/eggplant'));
-  const player = new Player(hero, world, SPAWN), cam = new Camera(r, canvas);
+  const player = new Player(hero, world, SPAWN), cam = new Camera(r, canvas, (x, z) => ground.at(x, z));
   mark('hero');
   let time = 0, riding: Ride | null = null, near: Ride | null = null, gate = 0, zone = '', shots: string[] = [], calm = 0, lastAt = performance.now(), hourAt = sky.hour;
   const save = loadSave(), sound = createSound(o.base), crowd = new Crowd(r, models, world);

@@ -27,8 +27,8 @@ const ASSETS = {
   lollipops: { span: 3.4, axis: 'height', desc: 'three giant thick swirl lollipops of different heights planted in a mound of round gumdrops, pink purple and yellow swirls, thick white sticks' },
   cake: { span: 3.4, axis: 'height', desc: 'a giant three tier celebration cake on a scalloped stand, cream frosting with piped shells, berries and small sugar flowers' },
   // 收成林
-  pumpkins: { span: 2.6, axis: 'max', desc: 'a pile of five plump orange and pale green pumpkins of different sizes with curly stems and a few leaves', largest: false },
-  pumpkin_giant: { span: 3.2, axis: 'max', desc: 'one enormous ribbed prize pumpkin, warm orange, thick curled green stem with two big leaves' },
+  pumpkins: { span: 2.6, axis: 'max', sink: 0.05, desc: 'a pile of five plump orange and pale green pumpkins of different sizes with curly stems and a few leaves', largest: false },
+  pumpkin_giant: { span: 3.2, axis: 'max', sink: 0.07, desc: 'one enormous ribbed prize pumpkin, warm orange, thick curled green stem with two big leaves' },
   mushroom_red: { span: 5.2, axis: 'height', desc: 'one giant storybook toadstool with a wide domed red cap with raised cream spots, thick cream stem with a ruffled skirt, small moss at the base' },
   mushrooms: { span: 2.8, axis: 'height', desc: 'a cluster of four storybook mushrooms with coral and lilac caps of different heights growing together from a mossy mound' },
   hay: { span: 2.6, axis: 'max', desc: 'three round and square golden hay bales stacked together tied with rope' },
@@ -36,9 +36,9 @@ const ASSETS = {
   veg_cart: { span: 2.4, axis: 'max', desc: 'an old wooden wheelbarrow overflowing with eggplants, tomatoes, corn, carrots and cabbages' },
   veg_crates: { span: 1.9, axis: 'max', desc: 'three wooden market crates stacked in steps filled with shiny eggplants, red tomatoes and green cabbages' },
   // 石头
-  rock_a: { span: 2.6, axis: 'max', sink: 0.12, desc: 'one large rounded weathered boulder, warm light grey stone, a little green moss on top' },
-  rock_b: { span: 1.8, axis: 'max', sink: 0.1, desc: 'three smooth river boulders of different sizes leaning together, warm grey and tan stone, small ferns at the base' },
-  rock_c: { span: 3.8, axis: 'max', sink: 0.14, desc: 'a low wide layered rock outcrop, warm grey and tan strata, moss and tiny flowers in the cracks' },
+  rock_a: { span: 2.6, axis: 'max', sink: 0.28, desc: 'one large rounded weathered boulder, warm light grey stone, a little green moss on top' },
+  rock_b: { span: 1.8, axis: 'max', sink: 0.16, desc: 'three smooth river boulders of different sizes leaning together, warm grey and tan stone, small ferns at the base' },
+  rock_c: { span: 3.8, axis: 'max', sink: 0.2, desc: 'a low wide layered rock outcrop, warm grey and tan strata, moss and tiny flowers in the cracks' },
   // 码头和海滩
   barrels: { span: 1.9, axis: 'max', desc: 'three wooden barrels, one lying on its side, with a coil of thick rope and a small fishing net' },
   rowboat: { span: 3.6, axis: 'max', desc: 'a small clinker built wooden rowing boat painted purple and cream with two oars inside', level: 'long' },

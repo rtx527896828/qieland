@@ -6,7 +6,7 @@ export interface View { eye: V3; look: V3; /** 竖直视角（度） */ fov: num
 export class Camera {
   eye: V3 = [0, 3, 180]; look: V3 = [0, 2, 170]; up: V3 = [0, 1, 0]; fov = 55;
   private from: { eye: V3; look: V3; fov: number } | null = null; private blend = 1; private span = 1;
-  constructor(private readonly r: Renderer, private readonly canvas: { width: number; height: number }) {
+  constructor(private readonly r: Renderer, private readonly canvas: { width: number; height: number }, private readonly ground: (x: number, z: number) => number = () => -99) {
     // 引擎每帧自己从俯仰偏航重算矩阵：算完以后，"上"不是正上方时按我们的方向再转一下
     const cam = r.camera, base = cam.update.bind(cam);
     cam.update = (aspect?: number) => {
@@ -27,10 +27,12 @@ export class Camera {
   apply(dt: number, v: View): void {
     const k = v.stiff === 0 || this.blend < 1 ? 1 : 1 - Math.exp(-dt * (v.stiff ?? 10));
     let eye = lerp3(this.eye, v.eye, k), look = lerp3(this.look, v.look, k), fov = this.fov + (v.fov - this.fov) * (this.blend < 1 ? 1 : Math.min(1, dt * 6));
+    if (this.from && Math.hypot(this.from.eye[0] - v.eye[0], this.from.eye[2] - v.eye[2]) > 60) { this.from = null; this.blend = 1; eye = v.eye; look = v.look; fov = v.fov; } // 太远就直接切，不横穿半个园子
     if (this.blend < 1 && this.from) {
       this.blend = Math.min(1, this.blend + dt / this.span);
       const e = this.blend * this.blend * (3 - 2 * this.blend);
       eye = lerp3(this.from.eye, v.eye, e); look = lerp3(this.from.look, v.look, e); fov = this.from.fov + (v.fov - this.from.fov) * e;
+      eye[1] = Math.max(eye[1], this.ground(eye[0], eye[2]) + 0.35);
     }
     this.eye = eye; this.look = look; this.fov = fov;
     this.up = unit(lerp3(this.up, v.up ?? [0, 1, 0], 1 - Math.exp(-dt * 14)));
