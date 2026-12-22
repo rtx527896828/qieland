@@ -2,7 +2,8 @@
 import type { Material, Renderer, Texture } from '@dream/engine';
 import { MEADOW, createGrass, createTrees, spotHash, type FarBake, type TreeSpecies, type TreeSpot } from '@dream/nature';
 import { readModel } from '../pack';
-import { BOOTHS, CASTLE, COASTER, HUB, ITEMS, MOUNT, RIDES, coast, fbm, inland, pathGap, railGap, rng, ss, type Ground } from '@qie/park';
+import { isleTrees } from './isletrees';
+import { BOOTHS, CASTLE, COASTER, HUB, ITEMS, MOUNT, RIDES, coast, fbm, inland, isleGap, pathGap, railGap, rng, ss, type Ground } from '@qie/park';
 
 type Kind = 'broadleaf' | 'elm' | 'pine' | 'peach' | 'maple' | 'willow';
 export interface Trunk { x: number; z: number; r: number }
@@ -38,7 +39,7 @@ export function plantSpots(ground: Ground): TreeSpot<Kind>[] {
     const x = gx + (rnd() - 0.5) * 4.4, z = gz + (rnd() - 0.5) * 4.4, roll = rnd(), k = rnd(), pick = rnd();
     const c = coast(x, z);
     if (c < 17 || inland(x, z) > -3.5) continue;
-    const gap = pathGap(x, z);
+    const gap = Math.min(pathGap(x, z), isleGap(x, z));
     if (gap < 3 || railGap(x, z) < 5.4 || keep.some(([a, b, q]) => Math.hypot(x - a, z - b) < q)) continue;
     const y = ground.at(x, z);
     if (y < 1.7 || ground.normal(x, z)[1] < 0.86 || Math.hypot((x - MOUNT.x) / 45, (z - MOUNT.z) / 39) < 1) continue;
@@ -57,6 +58,7 @@ export function plantSpots(ground: Ground): TreeSpot<Kind>[] {
     if (Math.abs(x) < 30 && z > 80 && pick < 0.3) kind = 'peach';
     out.push({ x, y: y - 0.05, z, k: (kind === 'peach' ? 0.1 : 0.05) + k * 0.55, kind });
   }
+  out.push(...isleTrees(ground, [-212, 217, -162, 202], keep));
   // 行道树：桥头两边、大街后排
   for (const s of [-1, 1]) for (let i = 0; i < 5; i++) out.push({ x: s * (9.5 + (i % 2) * 0.6), y: ground.at(s * 9.5, -20 - i * 7) - 0.05, z: -20 - i * 7, k: 0.2, kind: 'peach' });
   return out;
@@ -87,7 +89,7 @@ export async function createNature(r: Renderer, base: string, ground: Ground, ba
     ],
     height: ground.at,
     at: (x, z) => {
-      const y = ground.at(x, z), gap = pathGap(x, z);
+      const y = ground.at(x, z), gap = Math.min(pathGap(x, z), isleGap(x, z));
       if (gap < 0.5 || y < 1.9 || coast(x, z) < 15 || inland(x, z) > -2.4 || railGap(x, z) < 2.1 || ground.normal(x, z)[1] < 0.8) return { kind: -1, dense: 0 };
       if (Math.hypot((x - MOUNT.x) / 42, (z - MOUNT.z) / 36) < 1.08 || bare.some(([a, b, q]) => Math.hypot(x - a, z - b) < q)) return { kind: -1, dense: 0 };
       const wild = ss(5, 14, gap), f = fbm(x / 9 + 31, z / 9);

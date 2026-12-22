@@ -5,11 +5,12 @@ import type { Camera, View } from '../camera';
 import type { Crowd } from '../crowd';
 import type { Hud } from '../hud';
 import type { Loaded, Models } from '../models';
+import type { Palette } from '../palette';
 import type { Controls, Player } from '../player';
 import { mul, pose, shift, type M4 } from '../puppet';
 import type { Sound } from '../sound';
 
-export interface Ctx { r: Renderer; models: Models; world: World; player: Player; cam: Camera; hud: Hud; sound: Sound; crowd: Crowd; now(): number; dark(): number }
+export interface Ctx { r: Renderer; pal: Palette; models: Models; world: World; player: Player; cam: Camera; hud: Hud; sound: Sound; crowd: Crowd; now(): number; dark(): number }
 export type Medal = 0 | 1 | 2 | 3;
 export interface Ride {
   readonly id: string; readonly name: string;

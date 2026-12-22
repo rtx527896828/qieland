@@ -40,7 +40,7 @@ export class Crowd {
   async dress(d: Puppet, odds = 0.3): Promise<void> { if (this.rnd() < odds) { const tall = /corn|radish/.test(d.model.id), h = `hats/${HATS.filter((n) => !tall || !/party|chef|wizard/.test(n))[Math.floor(this.rnd() * (tall ? 7 : 10))]!}`; // 玉米须、萝卜叶会从高帽子里戳出来
     if (this.models.has(h)) d.wear(await this.models.load(h)); } }
   async fill(count: number): Promise<void> {
-    const weight = this.lanes.map((l, i) => l.len * (i === 0 ? 2.6 : i > 10 ? 2.4 : 1)), sum = weight.reduce((a, b) => a + b, 0);
+    const weight = this.lanes.map((l, i) => l.len * (i === 0 ? 2.6 : i >= PATHS.length ? 2.4 : i > 10 ? 0.7 : 1)), sum = weight.reduce((a, b) => a + b, 0);
     const balloon = this.models.has('street/balloon') ? await this.models.load('street/balloon') : null;
     for (let i = 0; i < count; i++) {
       let k = this.rnd() * sum, line = 0;

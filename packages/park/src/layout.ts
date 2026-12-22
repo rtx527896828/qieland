@@ -1,6 +1,7 @@
 // 园子的布局：海岛、湖、山、路、每件东西摆在哪儿。x 往东、z 往南、y 往上（米），水面 y = 0，平地 y = 2.4。
 // 从南边的码头广场进大门，沿主街往北，尽头是湖对岸山坡上的城堡；广场上每个方向都看得见一个地标。
-import { smooth2, toLine } from './math';
+import { VOLCANO, isleGap, shore } from './isles';
+import { rng, smooth2, toLine } from './math';
 
 export type Pt = readonly [number, number];
 export const FLAT = 2.4;
@@ -26,12 +27,32 @@ export const PATHS: readonly Path[] = [
   path(5, 2, [-6, -50], [-30, -48], [-56, -52], [-80, -58], [-102, -58]),                       // 城堡 → 豆藤
   path(5, 2, [-104, -52], [-112.5, -42], [-116.4, -33], [-116.4, -22], [-116.4, -11], [-116, 2], [-112, 24], [-108, 46]),       // 豆藤 → 收成林（过小桥）
   path(5, 0, [0, -100], [0, -122], [0, -138]),                                                   // 城堡后门 → 北站
+  // —— 岛往外长的四块（isles.ts）——
+  path(5, 1, [0, -124], [-12, -131], [-24, -139], [-27.5, -149], [-21, -163], [-9, -174], [2, -180]),                        // 北站 → 月光湾
+  path(5, 1, [2, -180], [-14, -183], [-29, -188], [-37, -191]), path(5, 1, [2, -180], [20, -184], [36, -193], [49, -200]),   // 月光湾 → 洋葱公馆、天文台
+  path(6, 2, [-158, 34], [-172, 46], [-184, 50], [-191.5, 58], [-193, 70], [-194.5, 84], [-201, 97], [-213, 103.5], [-230, 104]), // 收成林 → 椒火岛
+  path(5, 2, [-80, 92], [-100, 99], [-118, 102], [-132, 110], [-144, 123], [-152, 134], [-160, 143], [-167, 149]),            // 海盗湾 → 蒲公英崖
+  path(6, 0, [138, 96], [144, 100], [150, 104.6], [155, 112], [158, 122], [158.5, 134]),                                       // 甜品园 → 糖霜赛道
 ];
 export const RAIL: Pt[] = Array.from({ length: 73 }, (_, i) => { const a = (i / 72) * Math.PI * 2; return [188 * Math.sin(a), 10 + 157 * Math.cos(a)] as const; });
 /** 环线上的站：名字、角度（0 = 正南，往东转） */
 export const STATIONS = [
   { name: '大门站', a: 0.17 }, { name: '海港站', a: 1.42 }, { name: '城堡站', a: Math.PI }, { name: '收成站', a: -1.47 },
 ] as const;
+
+const boxes = PATHS.map((p) => [Math.min(...p.line.map((q) => q[0])), Math.max(...p.line.map((q) => q[0])), Math.min(...p.line.map((q) => q[1])), Math.max(...p.line.map((q) => q[1]))] as const);
+/** 离某种路（不给 = 所有路和广场）的边多远，负 = 在路上；远过 60 米的不细算 */
+export function pathGap(x: number, z: number, pave?: 0 | 1 | 2): number {
+  let d = pave === undefined ? Math.min(60, Math.hypot(x - HUB.x, z - HUB.z) - HUB.r) : 60;
+  PATHS.forEach((p, i) => {
+    if (pave !== undefined && p.pave !== pave) return;
+    const b = boxes[i]!, far = Math.max(b[0] - x, x - b[1], b[2] - z, z - b[3]) - p.w / 2;
+    if (far < d) d = Math.min(d, toLine(x, z, p.line).d - p.w / 2);
+  });
+  return d;
+}
+/** 离铁路中线多远 */
+export const railGap = (x: number, z: number): number => { const e = Math.hypot(x / 188, (z - 10) / 157); return Math.abs(e - 1) > 0.25 ? 40 : toLine(x, z, RAIL).d; };
 
 export type Solid = readonly [x: number, z: number, hw: number, hd: number, h?: number] | readonly [x: number, z: number, r: number];
 export interface Item { id: string; x: number; z: number; yaw: number; /** 高度；不给 = 落在地上 */ y?: number; s?: number }
@@ -41,6 +62,7 @@ const it = (id: string, x: number, z: number, deg = 0, y?: number, s?: number): 
 export const RIDES = {
   carousel: it('rides/carousel_base', 58, 110, -150), ferris: it('rides/ferris_frame', 232, 40, -90, FLAT), teacups: it('rides/teacups_base', 104, 121.5, 180),
   beanstalk: it('rides/beanstalk', -112, -72, 30), bumper: it('rides/bumper_hall', 150, 26, 0), coaster: it('rides/coaster_station', 78, -40, 0), ship: it('rides/ship_frame', -74, 108, 180),
+  flume: it('rides/flume_station', -230, 94, 0, FLAT), manor: it('rides/manor', -50, -196, 70), comet: it('rides/observatory', 62, -206, -68), glide: it('rides/dandelion_tower', -172, 152, 46), kart: it('rides/kart_gate', 169, 134, 180),
 } as const;
 export const BOOTHS = { ring: it('street/booth_ring', 96, 40, 0), whack: it('street/booth_whack', 108, 62, 180), claw: it('street/booth_claw', 88, 62, 180) } as const;
 
@@ -61,7 +83,17 @@ function along(id: string, p: Path, from: number, to: number, step: number, off:
   return out;
 }
 const ring = (id: string, cx: number, cz: number, r: number, n: number, start = 0, inward = true): Item[] => Array.from({ length: n }, (_, i) => { const a = ((start + (360 * i) / n) * Math.PI) / 180; return { id, x: cx + r * Math.sin(a), z: cz + r * Math.cos(a), yaw: inward ? a + Math.PI : a }; });
-const [MAIN, , UP, EAST, SOUTH, WEST, SW, NE, NW, FAR] = PATHS as unknown as Path[];
+const [MAIN, , UP, EAST, SOUTH, WEST, SW, NE, NW, FAR, , MOON, MOON1, MOON2, FIRE, CLIFF, SUGAR] = PATHS as unknown as Path[];
+/** 在一块地里随手撒 n 件：离路、赛道、水槽 off 米以上，彼此隔开 apart 米 */
+function scatter(id: string, n: number, seed: number, x0: number, x1: number, z0: number, z1: number, off = 2, apart = 4, s: readonly [number, number] = [0.85, 1.2]): Item[] {
+  const rnd = rng(seed), out: Item[] = [];
+  for (let k = 0; k < n * 30 && out.length < n; k++) {
+    const x = x0 + (x1 - x0) * rnd(), z = z0 + (z1 - z0) * rnd(), a = rnd() * 6.28, q = s[0] + (s[1] - s[0]) * rnd();
+    if (shore(-60, x, z) < 13 || isleGap(x, z) < off || pathGap(x, z) < off || railGap(x, z) < 6 || Object.values(RIDES).some((r) => Math.hypot(r.x - x, r.z - z) < 11) || out.some((o) => Math.hypot(o.x - x, o.z - z) < apart)) continue;
+    out.push({ id, x, z, yaw: a, s: Math.round(q * 100) / 100 });
+  }
+  return out;
+}
 
 export const ITEMS: readonly Item[] = [
   it('arch/castle', CASTLE.x, CASTLE.z, 0, CASTLE.y), it('arch/castle_bridge', 0, 5, 0, FLAT), it('arch/fountain', HUB.x, HUB.z), it('arch/gate', 0, 154),
@@ -94,6 +126,9 @@ export const ITEMS: readonly Item[] = [
   // 路边的绣球和郁金香
   ...along('props/hydrangea', SOUTH!, 16, 150, 17, 1.9), ...along('props/hydrangea', EAST!, 18, 170, 19, 1.9), ...along('props/hydrangea', WEST!, 20, 90, 21, 1.9), ...along('props/hydrangea', NW!, 16, 90, 19, 1.8), ...along('props/hydrangea', NE!, 14, 60, 15, 1.8), ...along('props/hydrangea', SW!, 14, 100, 23, 1.8), ...along('props/tulips', SOUTH!, 24, 150, 31, 2.1), ...along('props/tulips', EAST!, 27, 170, 37, 2.1),
   ...[-1, 1].flatMap((s) => [0, 1, 2, 3].map((i) => it('props/hydrangea', s * (7.4 + (i % 2)), -16 - i * 8.6, i * 70))),
+  // 椒火岛：火山口的石冠、热带植物、路灯
+  { id: 'rides/volcano_crown', x: VOLCANO.x, z: VOLCANO.z, yaw: 0, y: 25.2 }, ...along('street/lamp', FIRE!, 10, 130, 15, 0.8), it('street/signpost', -161, 40, 40), it('street/bench', -188, 67, -90), it('props/barrels', -243, 101, 0), it('props/veg_crates', -217, 108, 160),
+  ...scatter('rides/banana_palm', 20, 3, -318, -198, -8, 118, 2.2, 6.5), ...scatter('rides/chili_tree', 16, 4, -318, -198, -8, 118, 2, 6.5), ...scatter('rides/fern_big', 34, 5, -318, -198, -8, 118, 1.6, 4),
   // 石头：河边湖边
   it('props/rock_c', -66, 22, 0), it('props/rock_a', -60, -14, 40), it('props/rock_b', 62, 21, 0), it('props/rock_c', 70, -12, 90), it('props/rock_a', -124, -12, 0), it('props/rock_b', -132, -30, 60), it('props/rock_a', -106, -30, 200), it('props/rock_b', 30, 23.5, 20), it('props/rock_b', -34, 24, 100), it('props/rock_a', 40, -13, 0), it('props/rock_c', -38, -14, 180),
 ];
@@ -102,16 +137,3 @@ export const BRIDGES = [{ x: 0, z: 5, hd: 19, hw: 4.7 }, { x: -116.4, z: -22, hd
 /** 栈桥：平台（桥面高 FLAT）。x0..x1、z0..z1 */
 export const DECKS = [{ x0: 196, x1: 256, z0: 47, z1: 57 }, { x0: 216, x1: 256, z0: 27, z1: 57 }] as const;
 
-const boxes = PATHS.map((p) => [Math.min(...p.line.map((q) => q[0])), Math.max(...p.line.map((q) => q[0])), Math.min(...p.line.map((q) => q[1])), Math.max(...p.line.map((q) => q[1]))] as const);
-/** 离某种路（不给 = 所有路和广场）的边多远，负 = 在路上；远过 60 米的不细算 */
-export function pathGap(x: number, z: number, pave?: 0 | 1 | 2): number {
-  let d = pave === undefined ? Math.min(60, Math.hypot(x - HUB.x, z - HUB.z) - HUB.r) : 60;
-  PATHS.forEach((p, i) => {
-    if (pave !== undefined && p.pave !== pave) return;
-    const b = boxes[i]!, far = Math.max(b[0] - x, x - b[1], b[2] - z, z - b[3]) - p.w / 2;
-    if (far < d) d = Math.min(d, toLine(x, z, p.line).d - p.w / 2);
-  });
-  return d;
-}
-/** 离铁路中线多远 */
-export const railGap = (x: number, z: number): number => { const e = Math.hypot(x / 188, (z - 10) / 157); return Math.abs(e - 1) > 0.25 ? 40 : toLine(x, z, RAIL).d; };

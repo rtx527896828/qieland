@@ -1,4 +1,4 @@
-// 每个项目坐上去拍几张：node tools/shots/rides.mjs [id …] [--at 2,6,14] [--hour 16] [--out 名字] [--keys act:0.5,…]   → .cache/shots/<名字>.jpg（一行一个项目）
+// 每个项目坐上去拍几张：node tools/shots/rides.mjs [id …] [--at 2,6,14] [--hour 16] [--out 名字] [--cols 一行几张]   → .cache/shots/<名字>.jpg
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
@@ -22,6 +22,6 @@ try {
 } finally { await close(); }
 if (errs.length) console.log([...new Set(errs)].join('\n'));
 const dir = join(root, '.cache', 'shots'); mkdirSync(dir, { recursive: true });
-const out = join(dir, `${opt('--out', 'rides')}.jpg`), c = at.length;
+const out = join(dir, `${opt('--out', 'rides')}.jpg`), c = Number(opt('--cols', at.length));
 await sharp({ create: { width: w * c, height: h * Math.ceil(imgs.length / c), channels: 3, background: '#222' } }).composite(imgs.map((input, i) => ({ input: Buffer.from(input), left: (i % c) * w, top: Math.floor(i / c) * h }))).jpeg({ quality: 84 }).toFile(out);
 console.log(out); process.exit(0);
