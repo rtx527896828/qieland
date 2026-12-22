@@ -38,25 +38,25 @@ export async function createGame(canvas: HTMLCanvasElement, o: GameOptions): Pro
   const stage = o.onStage ?? (() => {}), t0 = performance.now(), took: Record<string, number> = {}, mark = (n: string): void => { took[n] = Math.round(performance.now() - t0); };
   stage('点灯', 0.05);
   const r = await Renderer.create(await createGpuContext(canvas), { onError: o.onError ?? console.error, maxParticles: o.phone ? 5000 : 14000, ...o.quality?.options });
-  applyLook(r);
+  applyLook(r, o.phone);
   const [pal, { ground, control }] = await Promise.all([createPalette(r, o.base), loadGround(o.base)]);
   mark('palette');
-  const models = await createModels(r, pal, o.base), world = new World(ground);
+  const models = await createModels(r, pal, o.base, o.phone), world = new World(ground);
   stage('铺路', 0.25);
-  await createTerrain(r, o.base, ground, control, o.phone ? 512 : 1024);
+  await createTerrain(r, o.base, ground, control, o.phone ? 512 : 1024, o.phone);
   createWater(r, ground);
   createCurbs(r, pal, ground);
   mark('terrain');
   stage('盖房子', 0.4);
-  const built = await buildPark(r, models, world);
-  for (const q of createCoasterTrack(r, pal, ground).posts) world.add({ x: q.x, z: q.z, r: 0.45, y0: -2, y1: q.y, cam: false });
-  const rails = createRailway(r, pal, ground);
+  const built = await buildPark(r, models, world, o.phone);
+  for (const q of createCoasterTrack(r, pal, ground, o.phone).posts) world.add({ x: q.x, z: q.z, r: 0.45, y0: -2, y1: q.y, cam: false });
+  const rails = createRailway(r, pal, ground, o.phone);
   // 铁路过河的木架桥：走得上去，桥下的水边穿不过去
   const high = rails.frames.filter((f) => f.p[1] - ground.at(f.p[0], f.p[2]) > 0.55);
   for (const f of high) world.decks.push({ x0: f.p[0] - 1.5, x1: f.p[0] + 1.5, z0: f.p[2] - 1.5, z1: f.p[2] + 1.5, y: (x, z) => (Math.abs((x - f.p[0]) * f.r[0] + (z - f.p[2]) * f.r[2]) < 1.15 && Math.abs((x - f.p[0]) * f.t[0] + (z - f.p[2]) * f.t[2]) < 0.6 ? f.p[1] - 0.1 : null) });
   mark('build');
   stage('种树', 0.65);
-  const nature = await createNature(r, o.base, ground, pal.get('timber_dark'));
+  const nature = await createNature(r, o.base, ground, pal.get('timber_dark'), o.phone);
   for (const t of trunks(nature.spots)) world.add({ x: t.x, z: t.z, r: t.r, y0: -2, y1: 40, cam: false });
   mark('nature');
   const envSize = o.phone ? 256 : 512, skyLook: SkyOptions = { ground: ground.at, envSize, onApply: (d) => {
@@ -80,7 +80,7 @@ export async function createGame(canvas: HTMLCanvasElement, o: GameOptions): Pro
   const player = new Player(kin[who], world, SPAWN), cam = new Camera(r, canvas, (x, z) => ground.at(x, z));
   mark('hero');
   let time = 0, riding: Ride | null = null, near: Ride | null = null, gate = 0, zone = '', shots: string[] = [], calm = 0, lastAt = performance.now(), hourAt = sky.hour;
-  const sound = createSound(o.base), crowd = new Crowd(r, models, world);
+  const sound = createSound(o.base), crowd = new Crowd(r, models, world, o.phone ? 85 : 150);
   // 拍照：等这一帧画完再从画布上取
   const hud: Hud = { ...o.hud, photo: (_u, caption) => void shots.push(caption), result: (q) => {
     const old = save.medals[q.ride] ?? 0; if (q.medal > old) save.medals[q.ride] = q.medal; store(save); if (q.medal) sound.fanfare(q.medal); player.busy = q.medal ? 'cheer' : null; o.hud.result(q);
@@ -133,7 +133,7 @@ export async function createGame(canvas: HTMLCanvasElement, o: GameOptions): Pro
       cam.apply(dt, game.fixed ?? v ?? player.view(dt, c));
       crowd.update(dt, cam.eye, riding ? [0, -99, 0] : player.p, player.puppet.radius); show.update(dt, hourAt); baker.update();
       world.people = [...crowd.softs, ...show.softs, ...[...waiting].map(([k, s]) => ({ x: s.p[0], y: s.p[1], z: s.p[2], r: kin[k].radius }))]; gold.update(dt);
-      nature.update(cam.eye);
+      nature.update(cam.eye); built.cull(cam.eye);
       r.pusher.position = [...player.p] as V3; r.pusher.radius = 0.7; r.wind.strength = 0.5;
       sky.update(dt, cam.eye, cam.forward);
       sound.update(dt, () => ({ hour: hourAt, weather: 'clear', festival: false, town: 0.25, trees: 0.5, water: Math.max(0, 1 - Math.max(0, Math.min(coast(player.p[0], player.p[2]) - 6, -inland(player.p[0], player.p[2]))) / 24), people: crowd.near(player.p, 22) * 1.5, indoors: 0, height: Math.max(0, cam.eye[1] - 4) }));

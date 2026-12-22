@@ -1,5 +1,5 @@
 // 把清单里的东西摆出来：建筑、设施的底座、摆件，夜灯，走路要躲的障碍，桥和栈桥的台面。
-import type { PointLight, Renderer } from '@dream/engine';
+import type { Instance, Mesh, PointLight, Renderer } from '@dream/engine';
 import { BOOTHS, DECKS, FLAT, ITEMS, RIDES, STATIONS, World, coast, mix, pathGap, railGap, yards, type Item } from '@qie/park';
 import type { Meta, Models } from '../models';
 import solids from './solids.json';
@@ -21,9 +21,9 @@ const PARTS: Record<string, readonly Part[]> = {
   'street/lamp': [[0, 0, 0.24]], 'street/signpost': [[0, 0, 0.2]], 'street/clock': [[0, 0, 0.6]], 'props/tulips': [[0, 0, 0.9]], 'props/mushroom_red': [[0, 0, 0.8]], 'props/lollipops': [[0, 0, 1.3]], 'props/picnic': [], 'props/lifebuoy': [[0, 0, 0.3]], 'props/scarecrow': [[0, 0, 0.4]],
 };
 const WALL = /^rides\/(?!crystal)|bridge|fountain|pier_rail/;
-export interface Built { world: World; lamps: { light: PointLight; power: number }[]; missing: string[]; items: { item: Item; y: number; meta: Meta }[] }
+export interface Built { world: World; lamps: { light: PointLight; power: number }[]; missing: string[]; items: { item: Item; y: number; meta: Meta }[]; /** 手机上：离得远的小摆件先不画。每帧叫 */ cull(eye: readonly number[]): void }
 
-export async function buildPark(r: Renderer, models: Models, world: World): Promise<Built> {
+export async function buildPark(r: Renderer, models: Models, world: World, phone = false): Promise<Built> {
   const all: Item[] = [...ITEMS.filter((i) => !/hydrangea|tulips/.test(i.id) || (pathGap(i.x, i.z) > 0.9 && yards(i.x, i.z) > 1.2 && railGap(i.x, i.z) > 3)), ...Object.values(RIDES), ...Object.values(BOOTHS), { id: 'rides/crystal_gate', x: 117, z: -53.2, yaw: Math.PI / 2 - 0.05, y: 2.9 }];
   // 栈桥：一节节拼；边上一圈栏杆（两块台面相接的地方不立）
   for (const d of DECKS) for (let x = d.x0 + 5; x < d.x1; x += 10) for (let z = d.z0 + 5; z < d.z1; z += 10) if (!all.some((i) => i.id === 'arch/pier' && i.x === x && i.z === z)) all.push({ id: 'arch/pier', x, z, yaw: 0, y: FLAT });
@@ -33,12 +33,16 @@ export async function buildPark(r: Renderer, models: Models, world: World): Prom
   const missing = new Set<string>(), lamps: Built['lamps'] = [], items: Built['items'] = [];
   const ids = [...new Set(all.map((i) => i.id))].filter((id) => models.has(id) || (missing.add(id), false));
   const got = new Map((await Promise.all(ids.map((id) => models.load(id)))).map((l) => [l.id, l]));
-  const { ground } = world;
+  const { ground } = world, small: { inst: Instance; x: number; z: number; far: number }[] = [], shades = new Map<string, Mesh>(), grey = phone ? r.createMaterial({ name: 'shade', kind: 'pbr', baseColor: [1, 1, 1, 1], roughness: 1 }) : null;
   for (const i of all) {
     const l = got.get(i.id);
     if (!l) continue;
     const y = i.y ?? ground.at(i.x, i.z), s = i.s ?? 1, c = Math.cos(i.yaw), n = Math.sin(i.yaw), m = l.meta;
-    r.addStatic(l.mesh, { matrix: place(i.x, y, i.z, i.yaw, s) });
+    const g = l.data.meshes[0]!, whole = grey && g.submeshes.length > 3 && !l.data.textures.length, inst = r.addStatic(l.mesh, { matrix: place(i.x, y, i.z, i.yaw, s), castShadow: !whole });
+    // 手机：一栋楼十几二十种料，影子里分不出来，合成一次画（只进影子、不进画面）
+    if (whole) { let q = shades.get(i.id); if (!q) shades.set(i.id, q = r.createMesh({ ...g, name: `shade-${i.id}`, submeshes: [{ material: 0, start: 0, count: g.indices.length }] }, [grey])); r.addStatic(q, { matrix: place(i.x, y, i.z, i.yaw, s) }).views = 0xfe; }
+    const big = Math.hypot(m.max[0] - m.min[0], m.max[1] - m.min[1], m.max[2] - m.min[2]) * s;
+    if (phone && big < 7) small.push({ inst, x: i.x, z: i.z, far: big < 3.5 ? 65 : 110 });
     items.push({ item: i, y, meta: m });
     for (const t of m.lights ?? []) lamps.push({ light: r.lights.add({ position: local(i, y, t.p), color: [1, 0.66, 0.36], intensity: 0, radius: t.radius * 1.15, shadow: false }), power: t.power });
     const h = (m.max[1] - 0) * s;
@@ -64,5 +68,6 @@ export async function buildPark(r: Renderer, models: Models, world: World): Prom
     const sx = 188 * Math.sin(q.a), sz = 10 + 157 * Math.cos(q.a), yaw = Math.atan2(157 * Math.sin(q.a), 188 * Math.cos(q.a)), px = sx - 4.2 * Math.sin(q.a), pz = sz - 4.2 * Math.cos(q.a), y = ground.at(px, pz) + 0.55;
     rect(px - 13, px + 13, pz - 13, pz + 13, (x, z) => { const u = (x - px) * Math.cos(yaw) - (z - pz) * Math.sin(yaw), v = (x - px) * Math.sin(yaw) + (z - pz) * Math.cos(yaw); const d = Math.max(Math.abs(u) - 12.08, Math.abs(v) - 3.06); return d < 0.5 ? y - 0.55 * Math.max(0, d / 0.5) : null; }); // 边上半米当缓坡：脚先抬起来，身子不插进台沿
   }
-  return { world, lamps, missing: [...missing], items };
+  let turn = 0;
+  return { world, lamps, missing: [...missing], items, cull(eye) { if (small.length && turn++ % 10 === 0) for (const q of small) { const on = Math.hypot(q.x - eye[0]!, q.z - eye[2]!) < q.far; if (q.inst.visible !== on) q.inst.visible = on; } } };
 }

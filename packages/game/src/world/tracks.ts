@@ -4,9 +4,12 @@ import { COASTER, RAIL, add, buildTrack, cross, len, sub, unit, type Frame, type
 import type { Palette } from '../palette';
 
 class Build {
+  /** 手机上：管子只要一半的边 */
+  constructor(private readonly lite = false) {}
   P: number[] = []; N: number[] = []; U: number[] = []; I: number[] = [];
   /** 沿一串截面拉一根管子：at(i) = 圆心和两个横向的方向 */
   sweep(rings: readonly { c: V3; a: V3; b: V3 }[], ra: number, rb: number, sides: number): void {
+    if (this.lite) sides = Math.max(3, sides >> 1);
     const s0 = this.P.length / 3;
     let run = 0;
     rings.forEach((q, i) => {
@@ -33,17 +36,17 @@ class Build {
 }
 const at = (f: Frame, side: number, up: number): V3 => add(add(f.p, f.r, side), f.u, up);
 
-export function createCoasterTrack(r: Renderer, pal: Palette, ground: Ground): { posts: { x: number; z: number; y: number }[] } {
+export function createCoasterTrack(r: Renderer, pal: Palette, ground: Ground, lite = false): { posts: { x: number; z: number; y: number }[] } {
   const F = COASTER.frames, n = F.length, SEG = 60, posts: { x: number; z: number; y: number }[] = [];
   for (let s = 0; s < n; s += SEG) {
-    const rail = new Build(), spine = new Build(), tie = new Build(), list = Array.from({ length: Math.min(SEG, n - s) + 1 }, (_, i) => F[(s + i) % n]!);
+    const rail = new Build(lite), spine = new Build(lite), tie = new Build(lite), list = Array.from({ length: Math.min(SEG, n - s) + 1 }, (_, i) => F[(s + i) % n]!);
     for (const q of [-0.5, 0.5]) rail.sweep(list.map((f) => ({ c: at(f, q, -0.07), a: f.r, b: f.u })), 0.075, 0.075, 8);
     spine.sweep(list.map((f) => ({ c: at(f, 0, -0.62), a: f.r, b: f.u })), 0.2, 0.2, 10);
     list.forEach((f, i) => { if (i % 2 || i === list.length - 1) return; for (const q of [-1, 1]) tie.rod(at(f, 0.5 * q, -0.1), at(f, 0.1 * q, -0.6), 0.038, 6); tie.rod(at(f, -0.5, -0.12), at(f, 0.5, -0.12), 0.034, 6); });
     rail.add(r, pal, `coaster-rail-${s}`, 'paint_cream'); spine.add(r, pal, `coaster-spine-${s}`, 'paint_aubergine'); tie.add(r, pal, `coaster-tie-${s}`, 'paint_lilac');
   }
   // 柱子：站在脊梁底下，直着下去；底下还有别的轨道的地方不立，左右错开找空当
-  const post = new Build(), foot = new Build();
+  const post = new Build(lite), foot = new Build(lite);
   const free = (x: number, z: number, top: number, from: number): boolean => F.every((f, i) => { const d = Math.min(Math.abs(i - from), n - Math.abs(i - from)); return d < 6 || f.p[1] > top + 1.5 || Math.hypot(f.p[0] - x, f.p[2] - z) > 1.9; });
   for (let i = 8; i < n; i += 13) {
     const f = F[i]!, c = at(f, 0, -0.7);
@@ -70,12 +73,12 @@ export function createCoasterTrack(r: Renderer, pal: Palette, ground: Ground): {
 }
 
 /** 环岛火车的轨道：跟着地走，过河的地方架木桥 */
-export function createRailway(r: Renderer, pal: Palette, ground: Ground): Track {
+export function createRailway(r: Renderer, pal: Palette, ground: Ground, lite = false): Track {
   const lv = RAIL.slice(0, -1).map(([x, z]) => Math.max(2.35, ground.at(x, z)));
   const soft = lv.map((_, i) => { let s = 0; for (let k = -3; k <= 3; k++) s += lv[(i + k + lv.length) % lv.length]!; return s / 7; });
   const track = buildTrack(RAIL.slice(0, -1).map(([x, z], i) => ({ p: [x, soft[i]! + 0.22, z] as V3 })), 0.8), F = track.frames, n = F.length, SEG = 80;
   for (let s = 0; s < n; s += SEG) {
-    const rail = new Build(), tie = new Build(), bed = new Build(), wood = new Build(), list = Array.from({ length: Math.min(SEG, n - s) + 1 }, (_, i) => F[(s + i) % n]!);
+    const rail = new Build(lite), tie = new Build(lite), bed = new Build(lite), wood = new Build(lite), list = Array.from({ length: Math.min(SEG, n - s) + 1 }, (_, i) => F[(s + i) % n]!);
     for (const q of [-0.45, 0.45]) rail.sweep(list.map((f) => ({ c: at(f, q, -0.06), a: f.r, b: f.u })), 0.04, 0.065, 6);
     list.forEach((f, i) => {
       if (i === list.length - 1) return;

@@ -15,7 +15,7 @@ export class Crowd {
   private readonly rnd = rng(9);
   private n = 0;
   greet: ((p: V3) => void) | null = null;
-  constructor(private readonly r: Renderer, private readonly models: Models, private readonly world: World) {
+  constructor(private readonly r: Renderer, private readonly models: Models, private readonly world: World, /** 客人画到多远（米） */ private readonly reach = 150) {
     const ringLane = (q: number): Pt[] => Array.from({ length: 49 }, (_, i) => [HUB.x + q * Math.sin((i / 48) * Math.PI * 2), HUB.z + q * Math.cos((i / 48) * Math.PI * 2)] as const);
     const lines: { pts: readonly Pt[]; w: number }[] = [...PATHS.map((p) => ({ pts: p.line, w: p.w })), { pts: ringLane(15), w: 6 }, { pts: ringLane(18.5), w: 5 }, { pts: [[0, 24], [0, -14]], w: 7 }];
     this.lanes = lines.map(({ pts, w }) => { const L = [0]; for (let i = 1; i < pts.length; i++) L.push(L[i - 1]! + Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1])); return { pts, L, len: L.at(-1)!, w }; });
@@ -88,8 +88,8 @@ export class Crowd {
       w.p[1] += (y - w.p[1]) * (first ? 1 : Math.max(step, Math.min(1, h * 9)));
       Object.assign(w.soft, { x: w.p[0], y: w.p[1], z: w.p[2] });
       const close = Math.hypot(far, eye[1] - w.p[1] - 0.6) < r + 0.35; // 镜头贴到脸上了：先不画
-      w.doll.inst.visible = far < 150 && !close; if (w.doll.hat) w.doll.hat.inst.visible = far < 90 && !close; if (w.balloon) w.balloon.visible = far < 150;
-      if (far > 150) continue;
+      w.doll.inst.visible = far < this.reach && !close; if (w.doll.hat) w.doll.hat.inst.visible = far < this.reach * 0.6 && !close; if (w.balloon) w.balloon.visible = far < this.reach;
+      if (far > this.reach) continue;
       w.doll.act = v > 0.2 ? 'walk' : near < 3 ? 'wave' : w.mood;
       w.doll.update(h, pose(w.p, w.yaw), { speed: v });
       if (w.balloon) w.balloon.setMatrix(pose([w.p[0] + Math.sin(w.doll.time) * 0.06, w.p[1] + 0.9, w.p[2] + Math.cos(w.doll.time * 0.8) * 0.06], w.yaw));

@@ -28,7 +28,26 @@ export async function loadGround(base: string): Promise<{ ground: Ground; contro
   return { ground: buildGround(Float32Array.from(cm, (v) => v / 100)), control: [new Uint8Array(raw, at, m), new Uint8Array(raw, at + m, m)] };
 }
 
-export async function createTerrain(r: Renderer, base: string, ground: Ground, control: [Uint8Array, Uint8Array], size = 1024): Promise<void> {
+/** 手机用的省面地面：三米见方、起伏不到两厘米的地方并成一块。四邻都并了的画两个三角形；挨着细格子或这一片的边的，沿着边上的点画一圈，不留缝。返回用了几个下标 */
+function flatten(I: Uint32Array, P: Float32Array, w: number, bx: number, bz: number): number {
+  const y = (v: number): number => P[v * 3 + 1]!, at = (i: number, j: number): number => j * 3 * w + i * 3, flat = new Uint8Array(bx * bz); let k = 0;
+  for (let j = 0; j < bz; j++) for (let i = 0; i < bx; i++) {
+    const a = at(i, j), c = [y(a), y(a + 3), y(a + 3 * w), y(a + 3 * w + 3)] as const; let off = 0;
+    // 两个三角形的面：a、下、右 一块，右、下、对角 一块
+    for (let q = 0; q < 4; q++) for (let p = 0; p < 4; p++) { const u = p / 3, v = q / 3, h = u + v <= 1 ? c[0] + (c[1] - c[0]) * u + (c[2] - c[0]) * v : c[3] + (c[2] - c[3]) * (1 - u) + (c[1] - c[3]) * (1 - v); off = Math.max(off, Math.abs(h - y(a + q * w + p))); }
+    flat[j * bx + i] = off < 0.02 ? 1 : 0;
+  }
+  const put = (a: number, b: number, c: number): void => { I[k++] = a; I[k++] = b; I[k++] = c; };
+  for (let j = 0; j < bz; j++) for (let i = 0; i < bx; i++) {
+    const a = at(i, j), n = j * bx + i;
+    if (!flat[n]) { for (let q = 0; q < 3; q++) for (let p = 0; p < 3; p++) { const s = a + q * w + p; put(s, s + w, s + 1); put(s + 1, s + w, s + w + 1); } }
+    else if (i && j && i < bx - 1 && j < bz - 1 && flat[n - 1] && flat[n + 1] && flat[n - bx] && flat[n + bx]) { put(a, a + 3 * w, a + 3); put(a + 3, a + 3 * w, a + 3 * w + 3); }
+    else { const m = a + w + 1, ring = [a, a + w, a + 2 * w, a + 3 * w, a + 3 * w + 1, a + 3 * w + 2, a + 3 * w + 3, a + 2 * w + 3, a + w + 3, a + 3, a + 2, a + 1]; ring.forEach((v, q) => put(m, v, ring[(q + 1) % 12]!)); }
+  }
+  return k;
+}
+
+export async function createTerrain(r: Renderer, base: string, ground: Ground, control: [Uint8Array, Uint8Array], size = 1024, lite = false): Promise<void> {
   const names = [...new Set(LAYERS.map((l) => l[0]))];
   const src = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await Promise.all((['c', 'n', 'o'] as const).map((k) => pixels(`${base}tex/${n}_${k}.webp`, size)))] as const)));
   const albedo: Uint8Array[] = [], surface: Uint8Array[] = [];
@@ -58,8 +77,10 @@ export async function createTerrain(r: Renderer, base: string, ground: Ground, c
       lo = Math.min(lo, y); hi = Math.max(hi, y);
     }
     if (hi < -5) continue;
-    for (let j = 0, k = 0; j < nz; j++) for (let i = 0; i < nx; i++, k += 6) { const a = j * w + i; I.set([a, a + w, a + 1, a + 1, a + w, a + w + 1], k); }
-    const mesh = r.createMesh({ name: `ground-${cx}-${cz}`, positions: P, normals: N, uvs: U, indices: I, submeshes: [{ material: 0, start: 0, count: I.length }], bounds: { min: [X0 + cx * C, lo, Z0 + cz * C], max: [X0 + cx * C + nx, hi, Z0 + cz * C + nz] } }, [mat]);
+    let used = I.length;
+    if (lite && nx % 3 === 0 && nz % 3 === 0) used = flatten(I, P, w, nx / 3, nz / 3);
+    else for (let j = 0, k = 0; j < nz; j++) for (let i = 0; i < nx; i++, k += 6) { const a = j * w + i; I.set([a, a + w, a + 1, a + 1, a + w, a + w + 1], k); }
+    const mesh = r.createMesh({ name: `ground-${cx}-${cz}`, positions: P, normals: N, uvs: U, indices: I.subarray(0, used), submeshes: [{ material: 0, start: 0, count: used }], bounds: { min: [X0 + cx * C, lo, Z0 + cz * C], max: [X0 + cx * C + nx, hi, Z0 + cz * C + nz] } }, [mat]);
     r.addStatic(mesh, { castShadow: hi > 6, terrain: true } as never);
   }
   // 远处的海底：水面后面要有东西垫着（引擎最后才画天，没有底的地方会被天盖掉）

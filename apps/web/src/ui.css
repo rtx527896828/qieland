@@ -42,3 +42,5 @@
 .touch .key{display:none}.touch .prompt{padding-left:1.25em}.touch .stick{display:block}.touch .pads{display:flex}.touch .help{bottom:auto;top:calc(72px + var(--safe-t))}.touch .prompt{bottom:calc(27vh + var(--safe-b))}.touch .film{left:50%;transform:translateX(-50%);bottom:auto;top:20vh}
 @media(max-width:640px){.title b{font-size:1.8em}.corner button span{display:none}.frame{inset:18vh 8vw}.film figure{width:120px}.book{inset:2vh 2vw}}
 @media(prefers-reduced-motion:reduce){.pops b,.film figure{animation-duration:.01s}.pops b{animation:none}}
+/* 手机横着拿：上面留给区名，操作提示放到推杆和按钮中间 */
+@media(orientation:landscape){.touch .help{top:auto;bottom:calc(18px + var(--safe-b));max-width:42vw}}

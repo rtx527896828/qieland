@@ -66,9 +66,9 @@ export function decodePack(raw: Uint8Array): ModelData {
   return { ...head.model, meshes } as ModelData;
 }
 const PACKED = (import.meta as { env?: { PROD?: boolean } }).env?.PROD === true;
-/** 读一个模型：地址写 .wxm，发布版自己换成 .qwz */
-export async function readModel(url: string): Promise<ModelData> {
-  const res = await fetch(PACKED ? url.replace(/\.wxm$/, '.qwz') : url);
+/** 读一个模型：地址写 .wxm，发布版自己换成 .qwz；lite = 手机用的省面版（开发时没有，照读原件） */
+export async function readModel(url: string, lite = false): Promise<ModelData> {
+  const res = await fetch(PACKED ? url.replace(/\.wxm$/, lite ? '.lo.qwz' : '.qwz') : url);
   if (!res.ok) throw new Error(`读不到模型 ${url}`);
   if (!PACKED) return decodeModel(new Uint8Array(await res.arrayBuffer()));
   return decodePack(new Uint8Array(await new Response(res.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()));

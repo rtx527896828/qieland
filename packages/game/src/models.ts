@@ -19,7 +19,7 @@ export interface Models {
   has(id: string): boolean;
   load(id: string): Promise<Loaded>;
 }
-export async function createModels(r: Renderer, pal: Palette, base: string): Promise<Models> {
+export async function createModels(r: Renderer, pal: Palette, base: string, lite = false): Promise<Models> {
   const index = (await (await fetch(`${base}models/index.json`)).json()) as Record<string, Meta>;
   const cache = new Map<string, Promise<Loaded>>();
   return {
@@ -31,7 +31,7 @@ export async function createModels(r: Renderer, pal: Palette, base: string): Pro
         p = (async () => {
           const meta = index[id];
           if (!meta) throw new Error(`没有模型 ${id}`);
-          const data = await readModel(`${base}models/${id}.wxm`);
+          const data = await readModel(`${base}models/${id}.wxm`, lite);
           // 素材机出的摆件自带贴图；我们自己建的只有材质名，按材质表配
           return { id, meta, data, mesh: data.textures.length ? (await r.uploadModel(data)).meshes[0]! : pal.mesh(data, meta.moving) };
         })();

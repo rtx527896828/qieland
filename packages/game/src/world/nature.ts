@@ -1,6 +1,6 @@
 // 树、草、花丛：按离路多远、在哪个区来种。同样的布局永远长一个样。
-import type { Material, Renderer, Texture } from '@dream/engine';
-import { MEADOW, createGrass, createTrees, spotHash, type FarBake, type TreeSpecies, type TreeSpot } from '@dream/nature';
+import type { Instance, InstanceOptions, Material, Mesh, Renderer, Texture } from '@dream/engine';
+import { MEADOW, createGrass, createTrees, spotHash, type FarBake, type GrassKind, type TreeSpecies, type TreeSpot } from '@dream/nature';
 import { readModel } from '../pack';
 import { BOOTHS, CASTLE, COASTER, HUB, ITEMS, MOUNT, RIDES, coast, fbm, inland, pathGap, railGap, rng, ss, type Ground } from '@qie/park';
 
@@ -63,7 +63,7 @@ export function plantSpots(ground: Ground): TreeSpot<Kind>[] {
 }
 export const trunks = (spots: readonly TreeSpot<Kind>[]): Trunk[] => spots.map((t) => ({ x: t.x, z: t.z, r: t.kind === 'peach' ? 0.28 : 0.42 }));
 
-export async function createNature(r: Renderer, base: string, ground: Ground, bark: Material): Promise<{ spots: TreeSpot<Kind>[]; update(eye: [number, number, number]): void }> {
+export async function createNature(r: Renderer, base: string, ground: Ground, bark: Material, phone = false): Promise<{ spots: TreeSpot<Kind>[]; update(eye: [number, number, number]): void }> {
   const kinds = Object.keys(FAR) as Kind[];
   const bakes = Object.fromEntries(await Promise.all(kinds.map(async (k) => [k, { ...FAR[k], texture: await texture(r, `${base}nature/far_${k}.webp`, k !== 'willow') } satisfies FarBake] as const))) as Record<Kind, FarBake>;
   const DEEP = { floor: 0.2, vary: 0.26 }, model = (k: Kind): string => `${base}nature/${k}.wxm`;
@@ -76,17 +76,18 @@ export async function createNature(r: Renderer, base: string, ground: Ground, ba
     peach: { model: model('peach'), bake: bakes.peach, max: 80, within: 120, tall: 4.6, tint: [0.98, 0.76, 0.8], shade: { floor: 0.58, vary: 0.1, hue: 0 }, tone: (t) => { const h = spotHash(t.x, t.z); return [1, 0.8 + h * 0.24, 0.88 + h * 0.16]; } },
     maple: { model: model('maple'), bake: bakes.maple, max: 90, tint: [0.95, 0.86, 0.72], leaf: { specular: 0, subsurface: 0.05 }, shade: { floor: 0.4, vary: 0.2, hue: 0.6 }, leavesOnly: true, tone: (t) => { const h = spotHash(t.x, t.z), c = Math.min(1, Math.max(0, 0.5 + 0.4 * Math.sin(t.x / 17) + (h - 0.5))); return [0.72 + 0.26 * c, 0.42 + 1.05 * c * c, 0.34]; } },
   };
-  const spots = plantSpots(ground), [trees, tuft, flower] = await Promise.all([createTrees(r, spots, species, { bark, radius: 170, load: readModel }), texture(r, `${base}nature/grass_tuft.webp`), texture(r, `${base}nature/grass_flower.webp`)]);
+  const cards: Instance[] = [], spots = plantSpots(ground), [trees, tuft, flower] = await Promise.all([createTrees(phone ? cardShadows(r, cards) : r, spots, species, phone ? { bark, radius: 42, max: 12, load: (u) => readModel(u, true) } : { bark, radius: 170, load: (u) => readModel(u) }), texture(r, `${base}nature/grass_tuft.webp`), texture(r, `${base}nature/grass_flower.webp`)]);
   // 草坪矮、修过；离路远、靠林子的地方才长高，夹着野花
   const lawn = MEADOW[0]!;
+  // 手机上不画一根根的草叶（走动时现做最费主线程，小屏上也看不出），脚边也用草片
   const grass = createGrass(r, {
-    kinds: [
+    kinds: ([
       { ...lawn, name: 'lawn', texture: tuft, top: 0.27, h: [0.12, 0.2], w: [0.4, 0.7], tint: [0.3, 0.37, 0.14], blade: { root: [0.04, 0.068, 0.013], tip: [0.145, 0.215, 0.042], h: [0.07, 0.16], dead: 0.02 } },
       { ...lawn, name: 'wild', texture: tuft, top: 0.27, h: [0.26, 0.46], w: [0.6, 1], tint: [0.3, 0.36, 0.14], blade: { root: [0.036, 0.06, 0.013], tip: [0.15, 0.21, 0.045], h: [0.14, 0.38], dead: 0.05 } },
       { name: 'flower', texture: flower, top: 0.3, h: [0.34, 0.55], w: [0, 0], tint: [0.72, 0.74, 0.58], full: true, aspect: 2.37, turf: 0, under: 0 },
-    ],
+    ] as GrassKind[]).map(({ blade, under, ...k }): GrassKind => (phone ? k : { ...k, ...(blade && { blade }), ...(under !== undefined && { under }) })),
     height: ground.at,
-    at: (x, z) => {
+    at: remember((x, z) => {
       const y = ground.at(x, z), gap = pathGap(x, z);
       if (gap < 0.5 || y < 1.9 || coast(x, z) < 15 || inland(x, z) > -2.4 || railGap(x, z) < 2.1 || ground.normal(x, z)[1] < 0.8) return { kind: -1, dense: 0 };
       if (Math.hypot((x - MOUNT.x) / 42, (z - MOUNT.z) / 36) < 1.08 || bare.some(([a, b, q]) => Math.hypot(x - a, z - b) < q)) return { kind: -1, dense: 0 };
@@ -94,11 +95,32 @@ export async function createNature(r: Renderer, base: string, ground: Ground, ba
       // 路边一丛丛的花带
       if (gap > 0.9 && gap < 3.4 && fbm(x / 13 + 70, z / 13) > 0.12) return { kind: 2, dense: 1 };
       return { kind: wild > 0.5 && f > 0.16 ? 2 : wild > 0.6 && f < 0.05 ? 1 : 0, dense: 0.85 };
-    },
-    radius: 90, far: 200, density: 0.85,
+    }),
+    ...(phone ? { near: 14, radius: 48, far: 110, density: 0.55 } : { radius: 90, far: 200, density: 0.85 }),
   });
-  return { spots, update(eye) { trees.update(eye); grass.update(eye); } };
+  return { spots, update(eye) { trees.update(eye); for (const c of cards) if (c.views !== 0xff && c.views !== SHADOWS) c.views = SHADOWS; grass.update(eye); } };
 }
+/** 草一米一问，几圈草、来回走都问同样的地方：问过的记下来（一格一个字节） */
+const remember = (at: (x: number, z: number) => { kind: number; dense: number }): typeof at => {
+  const X0 = -260, Z0 = -260, N = 520, seen = new Uint8Array(N * N), known: { kind: number; dense: number }[] = [];
+  return (x, z) => {
+    const i = x - X0, j = z - Z0;
+    if (!Number.isInteger(i) || !Number.isInteger(j) || i < 0 || j < 0 || i >= N || j >= N) return at(x, z);
+    const k = j * N + i, had = seen[k]!;
+    if (had) return known[had - 1]!;
+    const g = at(x, z); let q = known.findIndex((e) => e.kind === g.kind && e.dense === g.dense);
+    if (q < 0) q = known.push(g) - 1;
+    seen[k] = q + 1;
+    return known[q]!;
+  };
+};
+/** 只进影子、不进画面 */
+const SHADOWS = 0xfe;
+/** 手机上近处的细树自己不投影子（镂空的叶子画进影子最费），一直由那几张卡片替它投：把卡片记下来，细模的影子关掉 */
+const cardShadows = (r: Renderer, cards: Instance[]): Renderer => new Proxy(r, { get(t, k) {
+  if (k === 'addStatic') return (mesh: Mesh, o?: InstanceOptions): Instance => { const card = mesh.name.startsWith('far-'), i = t.addStatic(mesh, card ? o : { ...o, castShadow: false }); if (card) cards.push(i); return i; };
+  const v = Reflect.get(t, k, t) as unknown; return typeof v === 'function' ? (v.bind(t) as unknown) : v;
+} });
 /** 地上铺了东西、或立着房子的地方：不长草 */
 const bare: readonly [number, number, number][] = [
   [58, 110, 14.4], [104, 121.5, 14.4], [-74, 104, 12.4], [-112, -72, 13.4], [-128, 62, 8.4], [150, 20, 15], [150, 34, 15], [140, 28, 14], [160, 28, 14], [98, 52, 16], [84, 44, 8], [112, 44, 8], [84, 60, 8], [112, 60, 8], [78, -34, 15], [-100, 30, 12], [-100, 40, 11], [0, 170, 24], [-18, 172, 12], [18, 172, 12],
