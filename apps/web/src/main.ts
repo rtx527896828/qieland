@@ -1,0 +1,27 @@
+import { createQuality } from '@dream/engine';
+import { createGame } from '@qie/game';
+import { quiet } from '@qie/game/hud';
+import { createInput } from './input';
+import { idle } from '@qie/game/player';
+import { createUi } from './ui';
+import { recorder, simulate } from './bot';
+
+const q = new URLSearchParams(location.search), w = window as unknown as Record<string, unknown>, shot = q.get('shot') === '1';
+const fail = (m: string): void => { console.error(m); w['__error'] ??= m; };
+addEventListener('unhandledrejection', (e) => fail(String((e.reason as Error)?.stack ?? e.reason)));
+const canvas = document.getElementById('c') as HTMLCanvasElement;
+try {
+  // 桌面也开动态分辨率：显卡跟不上六十帧就降一点 3D 的分辨率，界面不受影响
+  const quality = createQuality(window, q, { profiles: { high: shot ? {} : { dynamic: true, scenePixelBudget: 4.2e6 } }, governor: { minScale: 0.6 } });
+  const input = createInput(canvas), ui = createUi(document.getElementById('ui')!, input, quality);
+  if (!navigator.gpu) throw new Error('这个浏览器还不支持 WebGPU，请换新版的 Chrome、Edge 或 Safari');
+  const fake = w as { __input?: ReturnType<typeof input.read> };
+  const game = await createGame(canvas, { base: './', ...(q.has('guests') ? { guests: Number(q.get('guests')) } : {}), hour: Number(q.get('hour') ?? 16), phone: quality.deviceClass !== 'desktop', quality, onError: fail, onStage: ui.stage, hud: q.get('ui') === '0' ? quiet() : q.get('bot') === '1' ? recorder(w) : ui.hud, input: () => fake.__input ?? input.read() });
+  w['__game'] = game;
+  if (shot) game.flow = false;
+  if (q.get('bot') === '1') { game.r.render = () => {}; w['__sim'] = (id: string, max: number, play: (s: Record<string, unknown>, t: number, c: ReturnType<typeof idle>, g: typeof game) => void) => simulate(game, w, id, max, play); w['__ready'] = true; }
+  ui.attach(game);
+  let last = performance.now(), n = 0;
+  const loop = (now: number): void => { const dt = Math.min(0.05, (now - last) / 1000); last = now; ui.update(); game.frame(dt); if (++n === 8) w['__ready'] = true; requestAnimationFrame(loop); };
+  if (q.get('bot') !== '1') requestAnimationFrame(loop);
+} catch (e) { fail(String(e instanceof Error ? e.stack : e)); const p = document.querySelector('.load p'); if (p) p.textContent = String((e as Error).message ?? e); }

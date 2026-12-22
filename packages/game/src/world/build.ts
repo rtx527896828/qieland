@@ -1,0 +1,57 @@
+// 把清单里的东西摆出来：建筑、设施的底座、摆件，夜灯，走路要躲的障碍，桥和栈桥的台面。
+import type { PointLight, Renderer } from '@dream/engine';
+import { BOOTHS, DECKS, FLAT, ITEMS, RIDES, STATIONS, World, coast, mix, pathGap, railGap, yards, type Item } from '@qie/park';
+import type { Meta, Models } from '../models';
+
+export const place = (x: number, y: number, z: number, yaw = 0, s = 1): number[] => { const c = Math.cos(yaw) * s, n = Math.sin(yaw) * s; return [c, 0, -n, 0, 0, s, 0, 0, n, 0, c, 0, x, y, z, 1]; };
+/** 件自己的坐标 → 世界坐标 */
+export const local = (i: Item, y: number, p: readonly number[]): [number, number, number] => { const c = Math.cos(i.yaw), n = Math.sin(i.yaw), s = i.s ?? 1; return [i.x + (p[0]! * c + p[2]! * n) * s, y + p[1]! * s, i.z + (-p[0]! * n + p[2]! * c) * s]; };
+
+type Part = readonly [x: number, z: number, hw: number, hd: number, y0?: number, y1?: number] | readonly [x: number, z: number, r: number];
+/** 障碍不是一整个包围盒的那些：几块盒子 / 圆柱（件自己的坐标）；[] = 不挡路 */
+const PARTS: Record<string, readonly Part[]> = {
+  'arch/castle': [[-15.6, 0, 12.4, 16], [15.6, 0, 12.4, 16]], 'arch/castle_bridge': [[-4.75, 0, 0.3, 19, -6, 1.6], [4.75, 0, 0.3, 19, -6, 1.6]], 'arch/bridge_small': [[-2, 0, 0.2, 8, -4, 1.6], [2, 0, 0.2, 8, -4, 1.6]],
+  'arch/gate': [[-4.7, 0, 1.1, 2], [4.7, 0, 1.1, 2], [-12.6, 0, 4, 3], [12.6, 0, 4, 3]], 'arch/pier_gate': [[-4.5, 0, 0.6], [4.5, 0, 0.6]], 'arch/fountain': [[0, 0, 5.6]], 'arch/barn': [[0, -1, 7, 5]], 'arch/windmill': [[0, 0, 4]], 'arch/bandstand': [[0, 0, 4.6]],
+  'rides/carousel_base': [[0, 0, 9.6]], 'rides/teacups_base': [[0, 0, 12.1]], 'rides/beanstalk': [[0, 0, 5.4]], 'rides/bumper_hall': [[-7.5, 9.3, 6, 0.3, 0, 1], [7.5, 9.3, 6, 0.3, 0, 1], [0, -9.3, 13.3, 0.3], [-13.3, 0, 0.3, 9.3], [13.3, 0, 0.3, 9.3], [0, 0, 13, 9]],
+  'rides/coaster_station': [[0, 0, 13, 7]], 'rides/ship_frame': [[0, 0, 7.5, 3.4]], 'rides/ferris_frame': [[0, 0, 9, 6]], 'rides/crystal_gate': [[-4.2, 0, 1.2, 4], [4.2, 0, 1.2, 4]],
+  'street/lamp': [[0, 0, 0.24]], 'street/signpost': [[0, 0, 0.2]], 'street/clock': [[0, 0, 0.6]], 'props/tulips': [[0, 0, 0.9]], 'props/mushroom_red': [[0, 0, 0.8]], 'props/lollipops': [[0, 0, 1.3]], 'props/picnic': [], 'props/lifebuoy': [[0, 0, 0.3]], 'props/scarecrow': [[0, 0, 0.4]],
+};
+export interface Built { world: World; lamps: { light: PointLight; power: number }[]; missing: string[]; items: { item: Item; y: number; meta: Meta }[] }
+
+export async function buildPark(r: Renderer, models: Models, world: World): Promise<Built> {
+  const all: Item[] = [...ITEMS.filter((i) => !/hydrangea|tulips/.test(i.id) || (pathGap(i.x, i.z) > 0.9 && yards(i.x, i.z) > 1.2 && railGap(i.x, i.z) > 3)), ...Object.values(RIDES), ...Object.values(BOOTHS), { id: 'rides/crystal_gate', x: 117, z: -53.2, yaw: Math.PI / 2 - 0.05, y: 2.9 }];
+  // 栈桥：一节节拼；边上一圈栏杆（两块台面相接的地方不立）
+  for (const d of DECKS) for (let x = d.x0 + 5; x < d.x1; x += 10) for (let z = d.z0 + 5; z < d.z1; z += 10) if (!all.some((i) => i.id === 'arch/pier' && i.x === x && i.z === z)) all.push({ id: 'arch/pier', x, z, yaw: 0, y: FLAT });
+  const deckAt = (x: number, z: number): boolean => DECKS.some((d) => x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1);
+  for (const i of all.filter((q) => q.id === 'arch/pier')) for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) if (!deckAt(i.x + nx * 6, i.z + nz * 6) && coast(i.x + nx * 6, i.z + nz * 6) < 14) for (const k of [-2.5, 2.5]) all.push({ id: 'arch/pier_rail', x: i.x + nx * 4.8 + (nz ? k : 0), z: i.z + nz * 4.8 + (nx ? k : 0), yaw: nx ? Math.PI / 2 : 0, y: FLAT });
+  for (const s of STATIONS) all.push({ id: 'arch/railway_station', x: 188 * Math.sin(s.a) - 4.2 * Math.sin(s.a), z: 10 + 157 * Math.cos(s.a) - 4.2 * Math.cos(s.a), yaw: Math.atan2(157 * Math.sin(s.a), 188 * Math.cos(s.a)) });
+  const missing = new Set<string>(), lamps: Built['lamps'] = [], items: Built['items'] = [];
+  const ids = [...new Set(all.map((i) => i.id))].filter((id) => models.has(id) || (missing.add(id), false));
+  const got = new Map((await Promise.all(ids.map((id) => models.load(id)))).map((l) => [l.id, l]));
+  const { ground } = world;
+  for (const i of all) {
+    const l = got.get(i.id);
+    if (!l) continue;
+    const y = i.y ?? ground.at(i.x, i.z), s = i.s ?? 1, c = Math.cos(i.yaw), n = Math.sin(i.yaw), m = l.meta;
+    r.addStatic(l.mesh, { matrix: place(i.x, y, i.z, i.yaw, s) });
+    items.push({ item: i, y, meta: m });
+    for (const t of m.lights ?? []) lamps.push({ light: r.lights.add({ position: local(i, y, t.p), color: [1, 0.66, 0.36], intensity: 0, radius: t.radius * 1.15, shadow: false }), power: t.power });
+    const h = (m.max[1] - 0) * s;
+    if (i.id === 'arch/pier' || /_station$/.test(i.id) && i.id.startsWith('arch')) continue;
+    const parts: readonly Part[] = PARTS[i.id] ?? (/pier_rail/.test(i.id) ? [[0, 0, 2.5, 0.12]] : [[(m.min[0] + m.max[0]) / 2, (m.min[2] + m.max[2]) / 2, ((m.max[0] - m.min[0]) / 2) * 0.92, ((m.max[2] - m.min[2]) / 2) * 0.92]]);
+    for (const p of parts) {
+      const w = { x: i.x + (p[0] * c + p[1] * n) * s, z: i.z + (-p[0] * n + p[1] * c) * s };
+      if (p.length === 3) world.add({ ...w, r: p[2] * s, y0: y - 1, y1: y + h, cam: p[2] * s > 0.8 });
+      else world.add({ ...w, hw: p[2] * s, hd: p[3] * s, yaw: i.yaw, y0: y + (p[4] ?? -1), y1: y + (p[5] ?? h), cam: h > 1.8 && !/bridge|rail/.test(i.id) });
+    }
+  }
+  const { decks } = world, rect = (x0: number, x1: number, z0: number, z1: number, y: (x: number, z: number) => number | null): void => void decks.push({ x0, x1, z0, z1, y });
+  rect(-4.7, 4.7, -14.2, 24.2, (_, z) => FLAT + 0.02 + 1.2 * Math.max(0, 1 - ((z - 5) / 19) ** 2));
+  rect(-118.4, -114.4, -30.2, -13.8, (_, z) => FLAT + 0.02 + 1.1 * Math.max(0, 1 - ((z + 22) / 8) ** 2));
+  for (const d of DECKS) rect(d.x0 - 1, d.x1, d.z0, d.z1, (x) => mix(ground.at(x, d.z0 + 5), FLAT, Math.min(1, x - d.x0 + 1)));
+  for (const q of STATIONS) {
+    const sx = 188 * Math.sin(q.a), sz = 10 + 157 * Math.cos(q.a), yaw = Math.atan2(157 * Math.sin(q.a), 188 * Math.cos(q.a)), px = sx - 4.2 * Math.sin(q.a), pz = sz - 4.2 * Math.cos(q.a), y = ground.at(px, pz) + 0.55;
+    rect(px - 13, px + 13, pz - 13, pz + 13, (x, z) => { const u = (x - px) * Math.cos(yaw) - (z - pz) * Math.sin(yaw), v = (x - px) * Math.sin(yaw) + (z - pz) * Math.cos(yaw); return Math.abs(u) < 12 && Math.abs(v) < 3 ? y : null; });
+  }
+  return { world, lamps, missing: [...missing], items };
+}

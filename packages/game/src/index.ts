@@ -1,0 +1,134 @@
+// 茄子乐园：把地、树、房子、设施、人放到一起，一帧帧往前走。界面（DOM）在 apps/web，两边只靠 Hud 接口说话。
+import { Renderer, createGpuContext, type QualityController } from '@dream/engine';
+import { createSky, type Sky } from '@dream/nature';
+import { SPAWN, World, coast, inland, type V3 } from '@qie/park';
+import { Camera, type View } from './camera';
+import { Crowd } from './crowd';
+import { hideGold } from './gold';
+import type { Hud } from './hud';
+import { applyLook } from './look';
+import { createModels, type Models } from './models';
+import { createPalette, type Palette } from './palette';
+import { Player, idle, type Controls } from './player';
+import { Puppet } from './puppet';
+import { beanstalk } from './rides/beanstalk';
+import { claw, ringToss, whack } from './rides/booths';
+import { bumper } from './rides/bumper';
+import { carousel } from './rides/carousel';
+import { coaster } from './rides/coaster';
+import { ferris } from './rides/ferris';
+import type { Ctx, Ride } from './rides/ride';
+import { ship } from './rides/ship';
+import { teacups } from './rides/teacups';
+import { loadSave, store, type SaveData } from './save';
+import { createShow } from './show';
+import { createSound, type Sound } from './sound';
+import { train } from './train';
+import { buildPark, type Built } from './world/build';
+import { createCurbs } from './world/curbs';
+import { createNature, trunks } from './world/nature';
+import { createTerrain, createWater, loadGround } from './world/terrain';
+import { createCoasterTrack, createRailway } from './world/tracks';
+
+export interface GameOptions { base: string; hour?: number; onStage?: (label: string, k: number) => void; onError?: (m: string) => void; phone?: boolean; hud: Hud; /** 画质档和动态分辨率；不给 = 全开、不调 */ quality?: QualityController; /** 逛园子的客人有多少 */ guests?: number; input: () => Controls }
+export interface Game { r: Renderer; sky: Sky; pal: Palette; models: Models; built: Built; world: World; player: Player; cam: Camera; save: SaveData; sound: Sound; rides: Ride[]; /** 种下的树（画地图用） */ trees: readonly { x: number; z: number; k: number; kind: string }[]; readonly riding: Ride | null; board(id: string): void; leave(): void; wear(hat: string | null): Promise<void>; /** 时间走不走 */ flow: boolean; /** 固定机位（截图用）；null = 跟着主角 */ fixed: View | null; setHour(h: number): void; frame(dt: number): void; stats(): Record<string, unknown> }
+
+export async function createGame(canvas: HTMLCanvasElement, o: GameOptions): Promise<Game> {
+  const stage = o.onStage ?? (() => {}), t0 = performance.now(), took: Record<string, number> = {}, mark = (n: string): void => { took[n] = Math.round(performance.now() - t0); };
+  stage('点灯', 0.05);
+  const r = await Renderer.create(await createGpuContext(canvas), { onError: o.onError ?? console.error, ...o.quality?.options });
+  applyLook(r);
+  const [pal, { ground, control }] = await Promise.all([createPalette(r, o.base), loadGround(o.base)]);
+  mark('palette');
+  const models = await createModels(r, pal, o.base), world = new World(ground);
+  stage('铺路', 0.25);
+  await createTerrain(r, o.base, ground, control, o.phone ? 512 : 1024);
+  createWater(r, ground);
+  createCurbs(r, pal, ground);
+  mark('terrain');
+  stage('盖房子', 0.4);
+  const built = await buildPark(r, models, world);
+  for (const q of createCoasterTrack(r, pal, ground).posts) world.add({ x: q.x, z: q.z, r: 0.45, y0: -2, y1: q.y, cam: false });
+  const rails = createRailway(r, pal, ground);
+  mark('build');
+  stage('种树', 0.65);
+  const nature = await createNature(r, o.base, ground, pal.get('timber_dark'));
+  for (const t of trunks(nature.spots)) world.add({ x: t.x, z: t.z, r: t.r, y0: -2, y1: 40, cam: false });
+  mark('nature');
+  const sky = createSky(r, { ground: ground.at, envSize: o.phone ? 256 : 512, onApply: (d) => {
+    const dark = 1 - d.day;
+    pal.night(dark < 0.25 ? 0 : (dark - 0.25) / 0.75);
+    for (const l of built.lamps) l.light.intensity = dark < 0.3 ? 0 : l.power * 2.4 * Math.min(1, (dark - 0.3) * 2);
+    // 太阳暖一点、天光收一点：晒着的一面发金，影子里才有颜色
+    const { light } = r, warm = d.day * (1 - d.low), sun = [1.16, 1, 0.76];
+    light.color = light.color.map((v, i) => v * (1 + (sun[i]! - 1) * warm)) as V3;
+    light.ambientSky = light.ambientSky.map((v, i) => v * [0.82, 0.86, 0.98][i]!) as V3;
+    Object.assign(r.fog, { start: 160, end: 1500, opacity: Math.min(r.fog.opacity, 0.72) });
+  } });
+  sky.weather = 'clear';
+  const setHour = (h: number): void => { sky.hour = h; sky.apply(); };
+  setHour(o.hour ?? 16);
+  stage('叫醒玩偶', 0.85);
+  const hero = new Puppet(r, await models.load('cast/eggplant'));
+  const player = new Player(hero, world, SPAWN), cam = new Camera(r, canvas);
+  mark('hero');
+  let time = 0, riding: Ride | null = null, near: Ride | null = null, gate = 0, zone = '', shots: string[] = [], calm = 0, lastAt = performance.now(), hourAt = sky.hour;
+  const save = loadSave(), sound = createSound(o.base), crowd = new Crowd(r, models, world);
+  // 拍照：等这一帧画完再从画布上取
+  const hud: Hud = { ...o.hud, photo: (_u, caption) => void shots.push(caption), result: (q) => {
+    const old = save.medals[q.ride] ?? 0; if (q.medal > old) save.medals[q.ride] = q.medal; store(save); if (q.medal) sound.fanfare(q.medal); player.busy = q.medal ? 'cheer' : null; o.hud.result(q);
+  } };
+  const x: Ctx = { r, models, world, player, cam, hud, sound, crowd, now: () => time, dark: () => 1 - sky.day };
+  const need: [string, (c: Ctx) => Promise<Ride>][] = [['rides/coaster_lead', coaster], ['rides/ferris_wheel', ferris], ['rides/carousel_rotor', carousel], ['rides/teacups_table', teacups], ['rides/bumper_corn', bumper], ['rides/pod_ring', beanstalk], ['rides/ship_hull', ship], ['rides/train_coach', (c) => train(c, rails)], ['street/booth_ring', ringToss], ['street/whack_radish', whack], ['street/claw_head', (c) => claw(c, save)]];
+  const rides = await Promise.all(need.filter(([id]) => models.has(id)).map(([, f]) => f(x)));
+  await crowd.fill(o.guests ?? (o.phone ? 26 : 64));
+  const show = await createShow(x, built.items), gold = await hideGold(x, save);
+  mark('rides');
+  player.onStep = (kind, p, v) => { if (kind === 'step') sound.step(v, ground.at(p[0], p[2]) < p[1] - 0.05 || coast(p[0], p[2]) > 20); else if (kind === 'land') sound.squeak(); };
+  const wear = async (hat: string | null): Promise<void> => { save.hat = hat; store(save); hero.wear(hat ? await models.load(`hats/${hat}`) : null); };
+  if (save.hat && models.has(`hats/${save.hat}`)) await wear(save.hat);
+  const ZONES: [string, string, number, number, number][] = [['茄子大街', '往前走就是城堡', 0, 120, 26], ['喷泉广场', '每条路都通向一个地标', 0, 52, 26], ['茄子城堡', '', 0, -66, 30], ['水晶矿山', '过山车从山里穿过去', 92, -44, 40], ['海风码头', '摩天轮在栈桥尽头', 216, 50, 34], ['甜品园', '', 82, 108, 36], ['收成林', '风车和谷仓', -116, 46, 34], ['魔豆山坡', '', -108, -64, 28], ['海盗湾', '', -74, 100, 20], ['欢迎来到茄子乐园', '穿过大门，沿着大街往前走', 0, 172, 24]];
+  const enter = (q: Ride, g = 0): void => { riding = q; near = null; hud.prompt(null); hud.riding(q.help, q.views); cam.cut(1.2); calm = 0.4; q.enter(g); player.dizzy = 0; };
+  const quit = (): void => { if (!riding) return; riding.stop(); const e = riding.exit; riding = null; hud.riding(null); hud.meter(null); hud.score(null); hud.frame(false); cam.cut(1.2); calm = 0.8; const d = player.dizzy; player.teleport(e.x, e.z, e.yaw); player.dizzy = d; };
+  const game: Game = {
+    r, sky, pal, models, built, world, player, cam, save, sound, rides, trees: nature.spots, fixed: null, flow: true, setHour(h) { hourAt = h; setHour(h); }, wear,
+    get riding() { return riding; },
+    board(id) { const q = rides.find((k) => k.id === id); if (q) { if (riding) quit(); player.teleport(q.at[0]!.x, q.at[0]!.z, 0); enter(q); } },
+    leave: quit,
+    frame(dt) {
+      time += dt; calm -= dt;
+      if (game.flow) { hourAt = (hourAt + dt / 75) % 24; if (hourAt > 23.2 || hourAt < 6.6) hourAt = 7; if (Math.abs(hourAt - sky.hour) > 0.12) setHour(hourAt); }
+      const c = game.fixed ? idle() : o.input();
+      if (calm > 0) { c.act = c.jump = c.click = false; if (riding) c.hold = false; }
+      for (const q of rides) q.tick(dt);
+      let v: View | null = null;
+      if (riding) { v = riding.step(dt, c); if (!v) quit(); else v.eye[1] = Math.max(v.eye[1], ground.at(v.eye[0], v.eye[2]) + 0.35); }
+      else {
+        near = null; let best = 1e9;
+        for (const q of rides) q.at.forEach((g, i) => { const d = Math.hypot(player.p[0] - g.x, player.p[2] - g.z); if (d < g.r && d < best && (q.id !== 'train' || (q as Ride & { inTown(): boolean }).inTown())) { best = d; near = q; gate = i; } });
+        const q = near as Ride | null;
+        hud.prompt(q ? `${q.verb} · ${q.name}` : null);
+        const z = ZONES.find((k) => Math.hypot(player.p[0] - k[2], player.p[2] - k[3]) < k[4])?.[0] ?? '';
+        if (z && z !== zone) { zone = z; const k = ZONES.find((n) => n[0] === z)!; hud.title(k[0], k[1]); }
+        if (q && c.act) { player.update(dt, idle()); enter(q, gate); } else player.update(dt, c);
+      }
+      cam.apply(dt, game.fixed ?? v ?? player.view(dt, c));
+      crowd.update(dt, cam.eye, riding ? [0, -99, 0] : player.p); show.update(dt, hourAt); gold.update(dt);
+      nature.update(cam.eye);
+      r.pusher.position = [...player.p] as V3; r.pusher.radius = 0.7; r.wind.strength = 0.5;
+      sky.update(dt, cam.eye, cam.forward);
+      sound.update(dt, () => ({ hour: hourAt, weather: 'clear', festival: false, town: 0.25, trees: 0.5, water: Math.max(0, 1 - Math.max(0, Math.min(coast(player.p[0], player.p[2]) - 6, -inland(player.p[0], player.p[2]))) / 24), people: crowd.near(player.p, 22) * 1.5, indoors: 0, height: Math.max(0, cam.eye[1] - 4) }));
+      r.updateFx(dt);
+      o.quality?.frame(r, canvas.clientWidth, canvas.clientHeight, performance.now() - lastAt); lastAt = performance.now();
+      r.render(time);
+      o.quality?.rendered(r);
+      if (shots.length) { const list = shots; shots = []; canvas.toBlob((b) => { if (b) for (const k of list) o.hud.photo(URL.createObjectURL(b), k); }, 'image/jpeg', 0.86); }
+    },
+    stats: () => ({ took, missing: built.missing, lamps: built.lamps.length, trees: nature.spots.length, rides: rides.length, tris: r.stats.triangles, draws: r.stats.drawCalls, p: player.p.map((v) => Math.round(v * 10) / 10) }),
+  };
+  cam.apply(1, { ...player.view(0.1, idle()), stiff: 0 });
+  crowd.update(0.1, cam.eye, player.p);
+  await r.ready();
+  mark('ready');
+  return game;
+}

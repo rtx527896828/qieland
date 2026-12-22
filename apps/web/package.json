@@ -1,0 +1,6 @@
+{
+  "name": "@qie/web", "version": "0.0.0", "private": true, "type": "module",
+  "scripts": { "dev": "vite", "build": "vite build && tsx ../../tools/pack.ts dist", "typecheck": "tsc -p tsconfig.json" },
+  "dependencies": { "@qie/game": "workspace:*", "@qie/park": "workspace:*", "@dream/engine": "workspace:*", "@dream/format": "workspace:*", "@dream/nature": "workspace:*", "@dream/sound": "workspace:*", "@dream/input": "workspace:*" },
+  "devDependencies": { "@dream/buildinfo": "workspace:*", "tsx": "^4.23.15", "vite": "^8.3.8" }
+}
