@@ -241,14 +241,14 @@ def smooth_rings(keys, n=22):
 def mount_eggplant():
     lying(smooth_rings([(-.8, .1, .1, -.1), (-.74, .24, .24, -.1), (-.55, .36, .35, -.1), (-.25, .39, .37, -.12), (.15, .345, .34, -.12), (.5, .27, .27, -.07), (.68, .19, .19, .0), (.74, .08, .08, .02)]), 'plush_aubergine', 26)
     with at(0, .8, -.07, rx=-84):
-        calyx(.33, .27, 'plush_leaf', stem=.2, stem_r=.05, th=.04)
+        calyx(.33, .27, 'plush_olive', stem=.2, stem_r=.05, th=.04)
     for s in (-1, 1):
         with at(s * .15, -.775, .0):
             sphere(.036, 'eye_black', 12, 8)
         with at(s * .235, -.73, -.1), at(s=(1, .45, .8)):
             sphere(.045, 'plush_pink', 10, 6)
-    tube([(.09 * t, -.822 + .02 * t * t, -.1 - .045 * (1 - t * t)) for t in [i / 5 - 1 for i in range(11)]], .011, 'plush_pink', 5)
-    feet([(-.2, -.4), (.2, -.4), (-.17, .36), (.17, .36)], 'cord_brown', z=-.58)
+    tube([(.09 * t, -.822 + .02 * t * t, -.1 - .045 * (1 - t * t)) for t in [i / 5 - 1 for i in range(11)]], .011, 'eye_black', 5)
+    feet([(-.2, -.4), (.2, -.4), (-.17, .36), (.17, .36)], 'cord_tan', z=-.58)
     saddle(.225, .335, 'cord_cream')
     pole_socket(.24, -.5)
     reins(-.24, .25, .378)

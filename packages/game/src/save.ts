@@ -1,6 +1,6 @@
 // 存档：集章、帽子、找到的金茄子、最好成绩。放在浏览器里，存不了就每次从头。
-export interface SaveData { medals: Record<string, 0 | 1 | 2 | 3>; hats: string[]; hat: string | null; gold: number[]; seen: boolean }
-const KEY = 'qieland-v2', fresh = (): SaveData => ({ medals: {}, hats: ['hat_straw'], hat: null, gold: [], seen: false });
+export interface SaveData { medals: Record<string, 0 | 1 | 2 | 3>; hats: string[]; hat: string | null; gold: number[]; seen: boolean; /** 现在是哪只茄子 */ who: string }
+const KEY = 'qieland-v2', fresh = (): SaveData => ({ medals: {}, hats: ['hat_straw'], hat: null, gold: [], seen: false, who: 'eggplant' });
 export function loadSave(): SaveData { try { return { ...fresh(), ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<SaveData>) }; } catch { return fresh(); } }
 export function store(s: SaveData): void { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* 无痕模式 */ } }
 /** 十三个可以集的章 */

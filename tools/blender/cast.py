@@ -140,7 +140,7 @@ def leaf(ctrl, mat, th=.012, per=4, cup=.25, up=(0, 0, 1), smooth=75):
     raw(vs, fs, mat, smooth)
 
 
-def calyx(rows, n, tip, notch, mat, th=.02, flare=.04, rot=0, p=1.25, m=10, puff=.008, below=False, curl=.5, lift=0):
+def calyx(rows, n, tip, notch, mat, th=.02, flare=.04, rot=0, p=1.25, m=10, puff=.008, below=False, curl=.5, lift=0, gap=0):
     """萼叶：贴着身子的经线从顶上（below = 从底下）铺开 n 瓣。tip / notch = 瓣尖、瓣间离中心的弧长；th 厚；flare 瓣尖往外翘多少"""
     q = rows if below else rows[::-1]
     L = [0]
@@ -162,7 +162,7 @@ def calyx(rows, n, tip, notch, mat, th=.02, flare=.04, rot=0, p=1.25, m=10, puff
     for j in range(cols):
         a = tau * j / cols + radians(rot)
         u = abs((j / m + .5) % 1 - .5) * 2
-        LL = notch + (tip - notch) * (1 - u ** p)
+        LL = notch + (tip - notch) * (max(0, 1 - (u / (1 - gap)) ** p) ** .5 if gap else 1 - u ** p)      # gap > 0：圆头的指头，指缝占这么多
         for s, up in [(s, 1) for s in top] + [(s, 0) for s in bot]:
             l = s * LL
             (r, z, k, y0, x0), nn = mer(l)
@@ -235,13 +235,15 @@ class Rig:
         return lambda q: w
 
 
-def legs(rig, mat, r=.048, foot=(.078, .108, .085), toe=12, ribs=16):
+def legs(rig, mat, r=.048, foot=(.078, .108, .085), toe=12, ribs=16, bell=False):
     """两条灯芯绒短腿和圆脚：竖棱从腿一直顺到脚尖。foot = (半宽, 半长, 高)"""
     x, y, zj = rig.l
     fx, fy, fh = foot
     za = rig.a
     rows = [(zj + .055, r * .45, r * .45, 0), (zj + .035, r * .88, r * .88, 0), (zj, r, r, 0), ((zj + za) / 2 + .005, r * 1.02, r * 1.02, 0), (za + .018, r * 1.06, r * 1.06, 0),
             (za + .002, r * .98, r * .98, -.004), (fh - .008, r * 1.28, r * 1.34, -.012), (fh * .74, fx * .93, fy * .9, -.026), (fh * .48, fx, fy, -.032), (fh * .24, fx * .96, fy * .96, -.032), (fh * .08, fx * .8, fy * .84, -.031), (0, fx * .52, fy * .58, -.03)]
+    if bell:                                        # 靴子一样的脚：从脚踝一路放宽到底
+        rows = rows[:4] + [(za + .01, r * 1.0, r * 1.0, 0), (fh * .96, r * 1.04, r * 1.06, -.003), (fh * .84, fx * .7, fy * .66, -.01), (fh * .64, fx * .82, fy * .8, -.02), (fh * .42, fx * .94, fy * .93, -.028), (fh * .22, fx, fy, -.032), (fh * .08, fx * .93, fy * .94, -.032), (0, fx * .72, fy * .74, -.03)]
     n = ribs * 2
     for side, k in (('L', 1), ('R', -1)):
         with bone(rig.leg(side)), at(k * x, y, 0, rz=k * toe):
@@ -328,44 +330,72 @@ def resize(k):
 CAST = dict(group='cast', moving=True, ao=.3, ground=False)
 
 
-# ---------- 主角 ----------
-def aubergine(body='plush_aubergine', fat=1.0):
-    rig = Rig(.3, .46, .64, (.03, 0, 1.15), (.115, 0, .215))
-    f = fat
+# ---------- 主角：大中小三只茄子，轮廓、五官位置都按 reference/ 里三张照片量 ----------
+def dots(skin, rig, x, z, w, h, cx=0):
+    """绣出来的豆眼：小、扁、竖着的椭圆，没有高光"""
+    for k in (-1, 1):
+        patch(*skin.front(cx + k * x, z), 1, 'thread_black', skin, rig, .006, (w, h), 16)
+
+
+def aubergine(size='s'):
+    """s = 挂件款：短身子、圆花边萼叶、短把、浅棕灯芯绒腿；m = 经典款：细长瓶身、八根圆指头萼叶、直把；l = 大号：胖水滴、尖一点的八瓣、长歪把。m、l 没有腿，坐在地上"""
+    if size == 's':
+        rig = Rig(.33, .56, .76, (.012, 0, 1.13), (.112, 0, .315), .165)
+        body = [(0, .272), (.13, .278, .9), (.205, .318, .88), (.243, .385, .87), (.268, .455, .87), (.278, .53, .87), (.275, .6, .87), (.262, .68, .88), (.238, .77, .89), (.212, .86, .9), (.184, .94, .92), (.156, 1.005, .95), (.118, 1.07, .98), (.07, 1.115, 1), (0, 1.132)]
+        cal = dict(n=9, tip=.205, notch=.165, th=.034, flare=.004, p=2.4, puff=.014, gap=.02)
+        stem = [(.012, 0, 1.11, .05), (.012, 0, 1.145, .043), (.016, -.002, 1.17, .04), (.03, -.004, 1.2, .044), (.047, -.006, 1.222, .044), (.064, -.008, 1.235, .03), (.074, -.009, 1.24, 0)]
+        face = dict(x=.053, z=.93, w=.0145, h=.019, mz=.868, mw=.078, sag=.03, r=.0062)
+        dart, top = (.29, .47), 1.15
+    elif size == 'm':
+        rig = Rig(.04, .42, .74, (0, 0, 1.2), (.1, 0, .06), .02)
+        body = [(0, .012), (.17, .006, .92), (.247, .03, .9), (.3, .085, .9), (.335, .165, .9), (.352, .26, .9), (.352, .35, .9), (.341, .435, .9), (.313, .52, .91), (.282, .607, .92), (.256, .695, .93), (.236, .782, .94), (.206, .869, .95), (.177, .956, .96), (.15, 1.044, .98), (.12, 1.115, 1), (.074, 1.17, 1), (0, 1.192)]
+        cal = dict(n=8, tip=.25, notch=.135, th=.046, flare=.014, p=5, puff=.014, gap=.2)
+        stem = [(0, 0, 1.17, .056), (-.002, 0, 1.205, .044), (-.008, 0, 1.25, .037), (-.012, 0, 1.31, .036), (-.006, -.002, 1.37, .038), (.008, -.004, 1.415, .042), (.018, -.005, 1.44, .032), (.022, -.005, 1.45, 0)]
+        face = dict(x=.066, z=.938, w=.0155, h=.0195, mz=.848, mw=.096, sag=.028, r=.0062)
+        dart, top = (.03, .24), 1.215
+    else:
+        rig = Rig(.04, .42, .74, (0, 0, 1.22), (.1, 0, .06), .02)
+        body = [(0, .01), (.22, .004, .92), (.31, .03, .9), (.356, .085, .9), (.387, .165, .9), (.401, .26, .9), (.395, .35, .9), (.378, .436, .9), (.354, .524, .9), (.331, .612, .91), (.3, .7, .92), (.268, .788, .93), (.232, .876, .94), (.192, .964, .95), (.158, 1.045, .97), (.122, 1.125, 1), (.074, 1.19, 1), (0, 1.215)]
+        cal = dict(n=8, tip=.315, notch=.195, th=.038, flare=.022, p=1.8, puff=.014, gap=0)
+        stem = [(0, 0, 1.19, .058), (.0, 0, 1.23, .045), (.002, 0, 1.285, .041), (.012, 0, 1.345, .043), (.03, -.002, 1.4, .049), (.052, -.004, 1.445, .054), (.07, -.005, 1.478, .046), (.082, -.006, 1.496, .024), (.086, -.006, 1.5, 0)]
+        face = dict(x=.069, z=.918, w=.0125, h=.0155, mz=.82, mw=.09, sag=.021, r=.0055)
+        dart, top = (.03, .22), 1.235
     with bone(rig.body):
-        skin = plump([(0, .168), (.12 * f, .176), (.215 * f, .225, .93), (.277 * f, .34, .93, -.004, -.004), (.293 * f, .48, .93, -.006, -.006), (.279 * f, .64, .93, -.003, -.004),
-                      (.238 * f, .8, .94, 0, .003), (.19, .95, .96, .002, .014), (.145, 1.06, .98, .002, .024), (.09, 1.128, 1, .001, .03), (0, 1.15, 1, 0, .031)],
-                     body, 3, 40, seams=[(-4, .0065, .17, .63), (180, .0085, .17, 1.12), (92, .006, .17, 1.1), (-92, .006, .17, 1.1)], dents=[(-.135, .745, .045, .008), (.135, .745, .045, .008)])
+        skin = plump(body, 'plush_aubergine', 3, 48, seams=[(0, .007, *dart), (180, .008, .03 if size != 's' else .3, 1.08), (90, .008, .03 if size != 's' else .3, 1.08), (-90, .008, .03 if size != 's' else .3, 1.08)])
     with bone('head'):
-        calyx(skin.rows, 5, .285, .165, 'plush_leaf', .028, .055, p=1.35, m=12)
+        calyx(skin.rows, cal['n'], cal['tip'], cal['notch'], 'plush_olive', cal['th'], cal['flare'], rot=22.5, p=cal['p'], m=16, puff=cal['puff'], curl=.2, gap=cal['gap'])
     with bone(rig.stem):
-        sweep([(.031, 0, 1.13, .05), (.031, 0, 1.165, .043), (.026, 0, 1.2, .035), (.024, -.002, 1.25, .034), (.036, -.004, 1.3, .037), (.062, -.006, 1.332, .037), (.083, -.007, 1.341, .024), (.092, -.007, 1.342, 0)], 'plush_leaf', 3, 12)
-    eyes(skin, rig, .135, .745)
-    smile(skin, rig, .688, .15, .036)
-    legs(rig, 'cord_brown')
-    sockets((.031, 0, 1.172), (0, .27, .6))
+        sweep(stem, 'plush_olive', 3, 14)
+    dots(skin, rig, face['x'], face['z'], face['w'], face['h'])
+    smile(skin, rig, face['mz'], face['mw'], face['sag'], face['r'], mat='thread_black')
+    if size == 's':
+        legs(rig, 'cord_tan', .05, (.098, .118, .17), 10, 14, True)
+    sockets((stem[1][0], 0, top + .02), (0, .27, .6))
     return skin, rig
 
 
 @asset('eggplant', **CAST)
 def eggplant():
-    aubergine()
+    aubergine('s')
+
+
+@asset('eggplant_m', **CAST)
+def eggplant_m():
+    aubergine('m')
+
+
+@asset('eggplant_l', **CAST)
+def eggplant_l():
+    aubergine('l')
 
 
 @asset('eggplant_giant', **{**CAST, 'ao': 1})
 def eggplant_giant():
-    """巡游的大茄子：胖一圈，脖子上打一只金边大领结"""
-    skin, rig = aubergine(fat=1.1)
-    p, n = skin.front(0, .56)
-    with bone(rig.pin(p)), mat4(frame(p + n * .02, n)):
-        for k in (-1, 1):
-            leaf([(0, 0, 0, .025), (k * .05, 0, .012, .05), (k * .12, .004, .014, .07), (k * .16, .006, .004, .064), (k * .172, .006, 0, .05)], 'plush_yellow', .022, 3, .1)
-            leaf([(0, 0, -.004, .02), (k * .04, -.06, .0, .03), (k * .075, -.13, .004, .036), (k * .08, -.142, .004, .03)], 'plush_carrot', .008, 3, .05)
-        sphere(.034, 'plush_carrot', 14, 8, (1, 1.15, .8))
-    resize(4.2 / 1.368)
+    """巡游的大茄子：就是大号那只，高 4.2"""
+    aubergine('l')
+    resize(4.2 / 1.5)
 
 
-# ---------- 客人和店员 ----------
 @asset('tomato', **CAST)
 def tomato():
     """矮墩墩、笑得最大的一个"""
@@ -690,14 +720,14 @@ def crown(gold='metal_gold', gem=('crystal_pink', 'crystal_ice'), velvet='plush_
 def statue():
     """大街尽头的铜像：戴皇冠的主角站在奶油石八角座上，总高 3.6"""
     aubergine()
-    with at(.031, 0, 1.172):
+    with at(.012, 0, 1.165, s=(.88, .88, .88)):
         crown('metal_gold', ('metal_copper', 'metal_copper'), 'metal_copper')
-    swap = {'plush_aubergine': 'metal_brass', 'plush_leaf': 'metal_copper', 'cord_brown': 'metal_copper', 'paint_black': 'metal_iron', 'rubber_black': 'metal_iron', 'paint_white': 'metal_brass'}
+    swap = {'plush_aubergine': 'metal_brass', 'plush_olive': 'metal_copper', 'cord_tan': 'metal_copper', 'paint_black': 'metal_iron', 'rubber_black': 'metal_iron', 'thread_black': 'metal_iron', 'paint_white': 'metal_brass'}
     FM[:] = [swap.get(m, m) for m in FM]
     JOINTS.clear()
     SOCKETS.clear()
     VW[:] = [None] * len(V)
-    k, base = 1.535, 1.5
+    k, base = 1.68, 1.5
     for v in V:
         v *= k
         v.z += base

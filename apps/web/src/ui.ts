@@ -2,6 +2,7 @@
 import type { QualityController } from '@dream/engine';
 import type { Game } from '@qie/game';
 import { HATS } from '@qie/game/crowd';
+import { TRIO, isKin } from '@qie/game/puppet';
 import { GOLD } from '@qie/game/gold';
 import type { Hud } from '@qie/game/hud';
 import { STAMPS } from '@qie/game/save';
@@ -48,6 +49,7 @@ export function createUi(root: HTMLElement, input: Input, quality: QualityContro
     } else if (tab === '集章') {
       const w = el('div', 'stamps'); for (const [id, name] of STAMPS) { const k = g.save.medals[id] ?? 0, c = el('div', `stamp${k ? ` got s${k}` : ''}`, `<div class="art" style="background-image:url(./ui/${id}.webp)"></div><div>${name}</div><small>${id === 'gold' ? `找到 ${g.save.gold.length} / ${GOLD.length}` : ['还没有章', '铜章', '银章', '金章'][k]}</small>`); w.append(c); } body.append(w);
     } else if (tab === '衣柜') {
+      const t = el('div', 'trio'); for (const [k, v] of Object.entries(TRIO)) { const b = el('button', g.who === k ? 'on' : '', `<i style="background-image:url(./ui/${k}.webp)"></i><b>${v.name}</b><small>${v.note}</small>`) as HTMLButtonElement; b.disabled = !!g.riding; b.onclick = () => { if (isKin(k)) void g.become(k).then(page); }; t.append(b); } body.append(t);
       const w = el('div', 'hats'); for (const h of [null, ...HATS]) { const b = el('button', g.save.hat === h ? 'on' : '', `<i style="background-image:url(./ui/${h ?? 'hat_none'}.webp)"></i>${h ? (g.save.hats.includes(h) ? HAT[h]! : '抓娃娃机里') : '不戴'}`) as HTMLButtonElement; b.disabled = h !== null && !g.save.hats.includes(h); b.onclick = () => { void g.wear(h).then(page); }; w.append(b); } body.append(w);
     } else if (tab === '相册') {
       if (!album.length) body.append(el('p', 'empty', '还没有照片。坐摩天轮可以拍四张，过山车冲下大坡时会自动拍一张。'));

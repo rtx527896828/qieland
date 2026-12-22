@@ -22,6 +22,15 @@ export const shift = (x: number, y: number, z: number, yaw = 0, pitch = 0, roll 
 };
 export const apply = (m: ArrayLike<number>, p: readonly number[]): V3 => [0, 1, 2].map((i) => m[i]! * p[0]! + m[4 + i]! * p[1]! + m[8 + i]! * p[2]! + m[12 + i]!) as V3;
 
+/** 大中小三只茄子：走路时多大、坐进设施时多大、帽子放大几倍、占多宽 */
+export const TRIO = {
+  eggplant: { name: '小茄子', note: '挂件款，有两条灯芯绒小短腿', walk: 0.92, sit: 1, hat: 0.86, r: 0.3 },
+  eggplant_m: { name: '中茄子', note: '经典款，没有腿，一蹦一蹦地走', walk: 1.15, sit: 0.95, hat: 0.95, r: 0.38 },
+  eggplant_l: { name: '大茄子', note: '大号，圆滚滚的，像不倒翁一样摇着走', walk: 1.6, sit: 0.88, hat: 1.08, r: 0.58 },
+} as const;
+export type Kin = keyof typeof TRIO;
+export const isKin = (s: unknown): s is Kin => typeof s === 'string' && Object.hasOwn(TRIO, s);
+
 export class Puppet {
   readonly inst: SkinnedInstance;
   hat: { inst: ReturnType<Renderer['addStatic']>; } | null = null;
@@ -41,12 +50,19 @@ export class Puppet {
   private readonly world: M4[] = NAMES.map(() => new Float32Array(16));
   readonly root: M4 = new Float32Array(16);
   private readonly legs: number;
+  /** 没有腿：蹦着走，坐下时底就贴着座位 */
+  readonly legless: boolean;
+  private readonly hatK: number;
+  /** 戴着把茄子把整个罩住的高帽子：把收短，不从帽子里戳出来 */
+  private tuck = 1;
   constructor(private readonly r: Renderer, readonly model: Loaded, o: { shadow?: boolean } = {}) {
     this.inst = r.addSkinned(model.mesh, { castShadow: o.shadow ?? true, rim: false });
     const j = model.data.skeleton!.joints;
     this.order = NAMES.map((n) => j.findIndex((q) => q.name === n));
     this.parent = this.order.map((k) => (j[k]!.parent < 0 ? -1 : this.order.indexOf(j[k]!.parent)));
     this.rest = this.order.map((k) => [...j[k]!.rest.t] as V3);
+    const id = model.id.split('/')[1]!;
+    this.legless = /^eggplant_/.test(id); this.hatK = isKin(id) ? TRIO[id].hat : 1;
     this.legs = Math.max(0.12, this.rest[1]![1] + (this.rest[5]![1] ?? 0));
   }
   private set(n: Name, pitch: number, yaw = 0, roll = 0): void { const i = NAMES.indexOf(n) * 3; this.want[i] = pitch; this.want[i + 1] = yaw; this.want[i + 2] = roll; }
@@ -58,7 +74,13 @@ export class Puppet {
     let lift = 0, squash = 1, quick = 12;
     const breath = Math.sin(t * 2.1);
     this.set('head', 0, (o.look ?? 0) * 0.8, 0); this.set('spine', (o.lean ?? 0) * 0.3, (o.look ?? 0) * 0.2, 0);
-    if (act === 'walk' || act === 'run') {
+    if (this.legless && (act === 'walk' || act === 'run')) {
+      // 一步一蹦：腾空时拉长，落地压扁，左一下右一下地歪；越大越稳
+      const run = act === 'run', big = Math.max(1, (this.scale * this.model.meta.max[1]!) / 1.5); this.phase += (v * dt * Math.PI) / ((run ? 1.25 : 0.72) * Math.sqrt(big));
+      const s = Math.abs(Math.sin(this.phase)), side = Math.cos(this.phase), k = 1 / Math.sqrt(big);
+      lift = (s * (run ? 0.2 : 0.085)) / k / this.scale; squash = 0.93 + s * (run ? 0.15 : 0.1);
+      this.set('hips', run ? 0.16 : 0.05, side * 0.1, side * (run ? 0.09 : 0.13)); this.set('spine', 0, 0, -side * 0.05); this.set('head', run ? -0.08 : 0, (o.look ?? 0) * 0.6, -side * 0.07); quick = 26;
+    } else if (act === 'walk' || act === 'run') {
       const run = act === 'run', stride = run ? 1.15 : 0.95;
       this.phase += (v * dt) / (Math.max(0.2, legs) * stride * 0.62);
       const s = Math.sin(this.phase), c = Math.cos(this.phase), a = run ? 0.95 : 0.68;
@@ -82,18 +104,19 @@ export class Puppet {
     this.swayV += (-(this.sway) * 90 - this.swayV * 7 - (tilt - this.lastTilt) / Math.max(dt, 1e-3) * 5) * Math.min(dt, 0.03);
     this.sway = clamp(this.sway + this.swayV * Math.min(dt, 0.03), -0.5, 0.5); this.lastTilt = tilt;
     cur[14] = this.sway; cur[12] = Math.sin(t * 1.7) * 0.03 + (v > 4 ? -0.16 : 0);
-    const s = this.scale, sq = cur[28]!, seat = act === 'sit' ? this.legs * 0.86 : 0; // 坐下：屁股落在挂点上
+    const s = this.scale, sq = cur[28]!, seat = act === 'sit' && !this.legless ? this.legs * 0.86 : 0; // 坐下：屁股落在挂点上
     const root = mul(m, Float32Array.of(s / Math.sqrt(sq), 0, 0, 0, 0, s * sq, 0, 0, 0, 0, s / Math.sqrt(sq), 0, 0, (cur[27]! - seat) * s, 0, 1), this.root);
     this.inst.setMatrix(root);
     for (let i = 0; i < 9; i++) {
       const q = this.rest[i]!, l = shift(q[0], q[1], q[2], cur[i * 3 + 1]!, cur[i * 3]!, cur[i * 3 + 2]!), p = this.parent[i]!;
+      if (i === 4 && this.tuck < 1) for (let q = 0; q < 12; q++) l[q]! *= this.tuck;
       this.world[i]!.set(p < 0 ? l : mul(this.world[p]!, l));
       let a: V3 = [0, 0, 0];
       for (let n = i; n >= 0; n = this.parent[n]!) { const b = this.rest[n]!; a = [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; }
       this.palette.set(mul(this.world[i]!, Float32Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -a[0], -a[1], -a[2], 1)), this.order[i]! * 16);
     }
     this.inst.setPalette(this.palette);
-    if (this.hat) this.hat.inst.setMatrix(this.socket('hat'));
+    if (this.hat) this.hat.inst.setMatrix(this.hatK === 1 ? this.socket('hat') : mul(this.socket('hat'), Float32Array.of(this.hatK, 0, 0, 0, 0, this.hatK, 0, 0, 0, 0, this.hatK, 0, 0, 0, 0, 1)));
   }
   /** 挂点跟着头走 */
   socket(name: string, bone: Name = 'head'): M4 {
@@ -105,7 +128,7 @@ export class Puppet {
   }
   wear(hat: Loaded | null): void {
     if (this.hat) this.r.removeInstance(this.hat.inst);
-    this.hat = hat ? { inst: this.r.addStatic(hat.mesh) } : null;
+    this.hat = hat ? { inst: this.r.addStatic(hat.mesh) } : null; this.tuck = this.legless && hat && /party|chef|wizard/.test(hat.id) ? 0.45 : 1;
   }
   dispose(): void { this.wear(null); this.r.removeInstance(this.inst); }
 }

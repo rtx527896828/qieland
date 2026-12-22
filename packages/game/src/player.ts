@@ -24,9 +24,11 @@ export class Player {
   /** 落地、迈步（给声音和尘土用） */
   onStep: ((kind: 'step' | 'land' | 'jump', p: V3, speed: number) => void) | null = null;
   private stepAt = 0;
-  constructor(readonly puppet: Puppet, private readonly world: World, at: { x: number; z: number; yaw: number }) {
+  constructor(public puppet: Puppet, private readonly world: World, at: { x: number; z: number; yaw: number }) {
     this.p = [at.x, world.floor(at.x, at.z, 99), at.z]; this.yaw = at.yaw; this.camYaw = at.yaw + Math.PI;
   }
+  /** 占多宽（大茄子过不了窄缝） */
+  girth = 0.32;
   teleport(x: number, z: number, yaw: number, y = 99): void { this.p = [x, this.world.floor(x, z, y), z]; this.yaw = yaw; this.camYaw = yaw + Math.PI; this.camPitch = 0.16; this.v = this.vy = 0; this.busy = null; }
   update(dt: number, c: Controls): void {
     const { p, world } = this;
@@ -41,7 +43,7 @@ export class Player {
       this.yaw += wrap(dir - this.yaw) * (1 - Math.exp(-dt * 11));
     }
     this.v += (want - this.v) * (1 - Math.exp(-dt * (want > this.v ? 8 : 12)));
-    const [x, z] = world.move(p, Math.sin(this.yaw) * this.v * dt, Math.cos(this.yaw) * this.v * dt);
+    const [x, z] = world.move(p, Math.sin(this.yaw) * this.v * dt, Math.cos(this.yaw) * this.v * dt, this.girth);
     const real = Math.hypot(x - p[0], z - p[2]) / Math.max(dt, 1e-3);
     p[0] = x; p[2] = z;
     const f = world.floor(x, z, p[1]);
@@ -61,7 +63,7 @@ export class Player {
     this.camYaw -= c.lookX; this.camPitch = clamp(this.camPitch + c.lookY, -0.32, 1.15); this.dist = clamp(this.dist * (1 + c.zoom * 0.12), 2.6, 11);
     // 往前走、手没在转镜头：镜头慢慢绕回背后；朝着镜头走时不绕
     if (this.lookIdle > 1 && this.v > 1) { const d = -Math.atan2(c.mx, c.mz); if (Math.abs(d) < 2.4 && (c.mx || c.mz)) this.camYaw += Math.sin(d) * 0.9 * dt; this.camPitch += (0.16 - this.camPitch) * dt * 0.25; }
-    const s = this.puppet.scale, look: V3 = [this.p[0], this.p[1] + 1.25 * s, this.p[2]], q = Math.cos(this.camPitch), d = this.dist * (0.55 + 0.45 * s);
+    const s = this.puppet.scale, look: V3 = [this.p[0], this.p[1] + 1.12 * s + 0.14, this.p[2]], q = Math.cos(this.camPitch), d = this.dist * (0.55 + 0.45 * s);
     const eye: V3 = [look[0] + Math.sin(this.camYaw) * q * d, look[1] + Math.sin(this.camPitch) * d, look[2] + Math.cos(this.camYaw) * q * d];
     const k = this.world.reach(look, eye);
     this.reach = k < this.reach ? k : mix(this.reach, k, 1 - Math.exp(-dt * 3)); // 收得快、放得慢

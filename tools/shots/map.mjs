@@ -26,8 +26,16 @@ try {
     await page.evaluate("__game.player.puppet.inst.visible=true;__game.player.teleport(0,128,0)");
     for (const h of ['none', 'straw', 'party', 'crown', 'captain', 'chef', 'flower', 'wizard', 'beret', 'pilot', 'cloud']) {
       await page.evaluate(`__game.wear(${h === 'none' ? 'null' : `'hat_${h}'`})`);
-      await sharp(await shot(page, { eye: [0.75, 4.0, 131.6], look: [0, 3.72, 128], fov: 32 }, 260)).extract({ left: 100, top: 0, width: 840, height: 840 }).resize(200).webp({ quality: 82 }).toFile(join(out, `hat_${h}.webp`));
+      await sharp(await shot(page, { eye: [0.75, 3.62, 131.6], look: [0, 3.34, 128], fov: 17 }, 260)).extract({ left: 100, top: 0, width: 840, height: 840 }).resize(200).webp({ quality: 82 }).toFile(join(out, `hat_${h}.webp`));
     }
+  }
+  if (all || what.includes('trio')) {
+    await page.evaluate("__game.player.puppet.inst.visible=true;__game.player.teleport(0,128,-0.35)");
+    for (const [k, h] of [['eggplant', 1.15], ['eggplant_m', 1.67], ['eggplant_l', 2.4]]) {
+      await page.evaluate(`__game.wear(null).then(()=>__game.become('${k}')).then(()=>__game.player.teleport(0,128,0.3))`);
+      await sharp(await shot(page, { eye: [0.5, 2.4 + h * 0.62, 128 + h * 3.1], look: [0, 2.4 + h * 0.5, 128], fov: 24 }, 1500)).resize(480, 320, { fit: 'cover' }).webp({ quality: 84 }).toFile(join(out, `${k}.webp`));
+    }
+    await page.evaluate("__game.become('eggplant')");
   }
   if (all || what.includes('stamps')) {
     const S = { carousel: [[58, 9, 134], [58, 6, 110], 50], ferris: [[196, 22, 12], [232, 26, 40], 62], teacups: [[104, 12, 146], [104, 3, 121], 44], bumper: [[150, 12, 56], [150, 3, 26], 50], coaster: [[40, 16, -60], [70, 14, -92], 52], beanstalk: [[-92, 14, -30], [-112, 24, -72], 62], ship: [[-60, 9, 84], [-74, 8, 108], 46], train: [[36, 7, 176], [30, 3, 163], 40], ring: [[96, 3.6, 49], [96, 4.4, 40], 50], whack: [[108, 5.6, 55.4], [108, 3.6, 62], 44], claw: [[88, 4.6, 54.6], [88, 4.5, 62], 46], gold: [[-14.4, 3.3, 164.3], [-15.5, 2.72, 163], 30] };
