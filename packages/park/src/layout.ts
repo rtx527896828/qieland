@@ -85,7 +85,7 @@ function along(id: string, p: Path, from: number, to: number, step: number, off:
 const ring = (id: string, cx: number, cz: number, r: number, n: number, start = 0, inward = true): Item[] => Array.from({ length: n }, (_, i) => { const a = ((start + (360 * i) / n) * Math.PI) / 180; return { id, x: cx + r * Math.sin(a), z: cz + r * Math.cos(a), yaw: inward ? a + Math.PI : a }; });
 const [MAIN, , UP, EAST, SOUTH, WEST, SW, NE, NW, FAR, , MOON, MOON1, MOON2, FIRE, CLIFF, SUGAR] = PATHS as unknown as Path[];
 /** 撒东西时让开的大件：位置、半径 */
-const HOLD = [[231, 123, 9], [159, 143, 9], [192, 114, 3], [217, 124, 3], [213, 160, 3], [178, 136, 3], [238, 154, 3], [193, 135, 3], [178, 122, 3]] as const;
+const HOLD = [[231, 123, 9], [159, 143, 9], [192, 114, 3], [217, 124, 3], [213, 160, 3], [178, 136, 3], [238, 154, 3], [193, 135, 3], [178, 122, 3], [-50, -196, 14], [62, -206, 17], [2, -182, 14]] as const;
 /** 在一块地里随手撒 n 件：离路、赛道、水槽 off 米以上，彼此隔开 apart 米 */
 function scatter(id: string, n: number, seed: number, x0: number, x1: number, z0: number, z1: number, off = 2, apart = 4, s: readonly [number, number] = [0.85, 1.2]): Item[] {
   const rnd = rng(seed), out: Item[] = [];
@@ -135,6 +135,9 @@ export const ITEMS: readonly Item[] = [
   it('rides/kart_stand', 159.2, 143.4, 90), it('rides/sugar_castle', 231, 123, -70), ...along('rides/candy_cane', SUGAR!, 4, 42, 7, 0.7, 1), ...along('rides/candy_cane', SUGAR!, 4, 42, 7, 0.7, -1), it('street/cart_icecream', 155.6, 125, 90), it('street/bin', 154.6, 135, 90),
   it('props/donut', 192, 114, 160, undefined, 1.5), it('props/icecream', 217, 124, 200, undefined, 1.3), it('props/cupcake', 213, 160, 30, undefined, 1.4), it('props/macarons', 178, 136, 90, undefined, 1.5), it('props/lollipops', 238, 154, -60, undefined, 1.5), it('props/cake', 193, 135, 20, undefined, 1.2), it('props/lollipops', 178, 122, 120, undefined, 1.2),
   ...scatter('rides/floss_tree', 22, 21, 150, 272, 92, 194, 3.6, 6.5, [0.85, 1.35]), ...scatter('rides/floss_tree_b', 16, 22, 150, 272, 92, 194, 3.4, 6, [0.85, 1.3]), ...scatter('rides/gumdrop', 26, 23, 150, 272, 92, 194, 1.9, 5, [0.6, 1.1]),
+  // 月光湾：广场中间的弯月亮，路边的月光花和蘑菇灯
+  it('rides/moon_dial', 2, -182, 8), ...along('rides/mushlamp', MOON!, 6, 70, 11, 0.9), ...along('rides/mushlamp', MOON1!, 14, 30, 11, 0.9), ...along('rides/mushlamp', MOON2!, 14, 40, 11, 0.9), ...ring('street/bench', 2, -182, 11.6, 3, 80), it('street/signpost', -8, -170.4, 30), it('street/cart_popcorn', 13, -174, -130), it('street/bin', 15, -178, -90),
+  ...scatter('rides/moonflower', 44, 41, -74, 88, -222, -150, 1.5, 3.2, [0.7, 1.25]), it('props/pumpkins', -30.6, -199, 60), it('props/pumpkins', -44, -183, 100), it('props/urn', 41, -205.6, 0), it('props/urn', 53.6, -193.4, 0),
   // 蒲公英崖：满坡的小蒲公英
   ...along('street/lamp', CLIFF!, 8, 100, 15, 0.8), it('street/signpost', -84, 98, 60), it('street/bench', -160.6, 151.6, 140), it('street/bench', -174, 142.4, 200), it('props/picnic', -152, 146, 30), it('props/veg_crates', -178.6, 147.6, 60),
   ...scatter('rides/puff_a', 46, 31, -214, -126, 104, 192, 1.4, 2.4, [0.7, 1.5]), ...scatter('rides/puff_b', 46, 32, -214, -126, 104, 192, 1.2, 2.2, [0.7, 1.3]),

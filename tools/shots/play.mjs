@@ -14,6 +14,8 @@ const BOTS = {
   flume: `(s, t, c, g) => { const [d, w, left] = g.riding.aid(); c.mx = Math.max(-1, Math.min(1, d * 3 - w * 0.9)); c.act = left > 0 && left < 0.09; }`,
   kart: `(s, t, c, g) => { const [d, b, q, st, wait] = g.riding.aid(), w = window; if (wait > 0) { c.act = wait < 0.3; w.__dr = 0; return; } if (!w.__dr && Math.abs(b) > 0.075 && d * b > 0 && Math.abs(d) > 0.1) w.__dr = Math.sign(b); if (w.__dr && (q > 1.4 || b * w.__dr < 0.04 || d * w.__dr < -0.25)) w.__dr = 0; c.hold = !!w.__dr; c.mx = Math.max(-1, Math.min(1, w.__dr ? w.__dr * (Math.abs(d) * 6 * Math.sign(d * w.__dr) - 0.2) : d * 3.4 - st * 0.25)); }`,
   glide: `(s, t, c, g) => { const [y, p, l, v] = g.riding.aid(); c.mx = Math.max(-1, Math.min(1, -y * 2.6)); c.mz = Math.max(-1, Math.min(1, (p + 0.05) * 3 + 0.05)); if (v < 10) c.mz = Math.min(c.mz, 0); }`,
+  manor: `(s, t, c, g) => { const [on, a, p, x, y] = g.riding.aid(); c.mx = Math.max(-1, Math.min(1, (x - a) * 7)); c.mz = Math.max(-1, Math.min(1, (y - p) * 7)); }`,
+  comet: `(s, t, c, g) => { const [d, full] = g.riding.aid(); c.mx = Math.max(-1, Math.min(1, d * 3.2)); c.act = full > 0; }`,
   train: `(s, t, c) => { c.act = t > 60; }`,
 };
 const pick = process.argv.slice(2), ids = pick.length ? pick : Object.keys(BOTS);

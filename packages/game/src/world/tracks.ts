@@ -1,5 +1,5 @@
 // 过山车和小火车的轨道：两根管轨、脊梁、横撑、落地的柱子，沿样条现算。
-import type { Material, Renderer } from '@dream/engine';
+import type { Instance, Material, Renderer } from '@dream/engine';
 import { COASTER, RAIL, add, buildTrack, cross, len, sub, unit, type Frame, type Ground, type Track, type V3, railGap } from '@qie/park';
 import type { Palette } from '../palette';
 
@@ -24,12 +24,12 @@ export class Build {
       if (s > 0) this.I.push(b, b + 1, b + 2, b, b + 2, b + 3); else this.I.push(b, b + 2, b + 1, b, b + 3, b + 2);
     }
   }
-  add(r: Renderer, pal: Palette, name: string, mat: string, shadow = true): void { this.put(r, pal.get(mat), name, shadow); }
-  put(r: Renderer, mat: Material, name: string, shadow = true): void {
-    if (!this.I.length) return;
+  add(r: Renderer, pal: Palette, name: string, mat: string, shadow = true): Instance | null { return this.put(r, pal.get(mat), name, shadow); }
+  put(r: Renderer, mat: Material, name: string, shadow = true): Instance | null {
+    if (!this.I.length) return null;
     const P = new Float32Array(this.P), lo: V3 = [1e9, 1e9, 1e9], hi: V3 = [-1e9, -1e9, -1e9];
     for (let i = 0; i < P.length; i++) { lo[i % 3] = Math.min(lo[i % 3]!, P[i]!); hi[i % 3] = Math.max(hi[i % 3]!, P[i]!); }
-    r.addStatic(r.createMesh({ name, positions: P, normals: new Float32Array(this.N), uvs: new Float32Array(this.U), indices: new Uint32Array(this.I), submeshes: [{ material: 0, start: 0, count: this.I.length }], bounds: { min: lo, max: hi } }, [mat]), { castShadow: shadow });
+    return r.addStatic(r.createMesh({ name, positions: P, normals: new Float32Array(this.N), uvs: new Float32Array(this.U), indices: new Uint32Array(this.I), submeshes: [{ material: 0, start: 0, count: this.I.length }], bounds: { min: lo, max: hi } }, [mat]), { castShadow: shadow });
   }
 }
 const at = (f: Frame, side: number, up: number): V3 => add(add(f.p, f.r, side), f.u, up);

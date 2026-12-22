@@ -90,7 +90,7 @@ export async function glide(x: Ctx): Promise<Ride> {
       d.inst.visible = view === 0 || state === 'done';
       if (view === 1 && state !== 'done') { const e = apply(m, [0, 1.15, 0.25]); return { eye: e, look: [e[0] + f[0] * 10, e[1] + f[1] * 10 - 0.6, e[2] + f[2] * 10], fov: mix(70, 84, fast), up, stiff: 0 }; }
       if (state === 'done') { const a = yaw + 2.6 + after * 0.3; return { eye: [p[0] + Math.sin(a) * 6.5, Math.max(p[1] + 3, 2.6), p[2] + Math.cos(a) * 6.5], look: [p[0], p[1] + 1, p[2]], fov: 56, stiff: 3 }; }
-      const back = mix(7.6, 9, fast), eye: V3 = [p[0] - f[0] * back, p[1] - f[1] * back + 3.7, p[2] - f[2] * back], k = state === 'run' ? 1 : x.world.reach([p[0], p[1] + 1.5, p[2]], eye, 0.3);
+      const back = state === 'run' ? 3.9 : mix(7.6, 9, fast), eye: V3 = [p[0] - f[0] * back, p[1] - f[1] * back + 3.7, p[2] - f[2] * back], k = state === 'run' ? 1 : x.world.reach([p[0], p[1] + 1.5, p[2]], eye, 0.3);
       return { eye: [mix(p[0], eye[0], k), mix(p[1] + 1.5, eye[1], k), mix(p[2], eye[2], k)], look: [p[0] + f[0] * 9, p[1] + 1.7 + f[1] * 9, p[2] + f[2] * 9], fov: mix(62, 78, fast), up, stiff: 9 };
     },
   };

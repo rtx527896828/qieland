@@ -21,6 +21,8 @@ export interface Ride {
   readonly help: string;
   /** 下来站的地方 */
   readonly exit: { x: number; z: number; yaw: number };
+  /** 布景要现读的项目：先读好（自动玩家用；人玩时进门那几秒自己等） */
+  warm?(): Promise<unknown>;
   tick(dt: number): void;
   enter(gate: number): void;
   /** 半路下来（或结束后）：场上的部分回到没人玩的样子 */
