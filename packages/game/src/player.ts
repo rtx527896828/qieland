@@ -27,8 +27,6 @@ export class Player {
   constructor(public puppet: Puppet, private readonly world: World, at: { x: number; z: number; yaw: number }) {
     this.p = [at.x, world.floor(at.x, at.z, 99), at.z]; this.yaw = at.yaw; this.camYaw = at.yaw + Math.PI;
   }
-  /** 占多宽（大茄子过不了窄缝） */
-  girth = 0.32;
   teleport(x: number, z: number, yaw: number, y = 99): void { this.p = [x, this.world.floor(x, z, y), z]; this.yaw = yaw; this.camYaw = yaw + Math.PI; this.camPitch = 0.16; this.v = this.vy = 0; this.busy = null; }
   update(dt: number, c: Controls): void {
     const { p, world } = this;
@@ -43,7 +41,7 @@ export class Player {
       this.yaw += wrap(dir - this.yaw) * (1 - Math.exp(-dt * 11));
     }
     this.v += (want - this.v) * (1 - Math.exp(-dt * (want > this.v ? 8 : 12)));
-    const [x, z] = world.move(p, Math.sin(this.yaw) * this.v * dt, Math.cos(this.yaw) * this.v * dt, this.girth);
+    const [x, z] = world.move(p, Math.sin(this.yaw) * this.v * dt, Math.cos(this.yaw) * this.v * dt, this.puppet.radius, this.puppet.tall, world.people);
     const real = Math.hypot(x - p[0], z - p[2]) / Math.max(dt, 1e-3);
     p[0] = x; p[2] = z;
     const f = world.floor(x, z, p[1]);
@@ -70,8 +68,9 @@ export class Player {
     const e = this.reach;
     const ex = look[0] + (eye[0] - look[0]) * e, ez = look[2] + (eye[2] - look[2]) * e;
     // 不陷进坡里：镜头到人这一路上的地面都要在视线下面
-    let ey = look[1] + (eye[1] - look[1]) * e + (1 - e) * 0.25;
+    let ey = look[1] + (eye[1] - look[1]) * e + (1 - e) ** 2 * 0.9 * s; // 被墙顶到跟前时抬到头顶上往下看，不钻进身子里
     for (const t of [0.5, 0.75, 1]) { const g = this.world.floor(look[0] + (ex - look[0]) * t, look[2] + (ez - look[2]) * t, look[1] + 1) + 0.42; ey = Math.max(ey, look[1] + (g - look[1]) / t); }
+    this.puppet.inst.visible = Math.hypot(ex - look[0], ey - look[1], ez - look[2]) > this.puppet.radius + 0.3;
     this.lift += (ey - this.lift) * (Math.abs(ey - this.lift) > 3 ? 1 : 1 - Math.exp(-dt * 12));
     return { eye: [ex, Math.max(this.lift, this.world.floor(ex, ez, look[1] + 1) + 0.25), ez], look, fov: 54 + clamp(this.v - 4, 0, 4) * 1.2, stiff: 16 };
   }

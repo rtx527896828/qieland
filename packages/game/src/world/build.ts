@@ -2,20 +2,25 @@
 import type { PointLight, Renderer } from '@dream/engine';
 import { BOOTHS, DECKS, FLAT, ITEMS, RIDES, STATIONS, World, coast, mix, pathGap, railGap, yards, type Item } from '@qie/park';
 import type { Meta, Models } from '../models';
+import solids from './solids.json';
 
 export const place = (x: number, y: number, z: number, yaw = 0, s = 1): number[] => { const c = Math.cos(yaw) * s, n = Math.sin(yaw) * s; return [c, 0, -n, 0, 0, s, 0, 0, n, 0, c, 0, x, y, z, 1]; };
 /** 件自己的坐标 → 世界坐标 */
 export const local = (i: Item, y: number, p: readonly number[]): [number, number, number] => { const c = Math.cos(i.yaw), n = Math.sin(i.yaw), s = i.s ?? 1; return [i.x + (p[0]! * c + p[2]! * n) * s, y + p[1]! * s, i.z + (-p[0]! * n + p[2]! * c) * s]; };
 
 type Part = readonly [x: number, z: number, hw: number, hd: number, y0?: number, y1?: number] | readonly [x: number, z: number, r: number];
-/** 障碍不是一整个包围盒的那些：几块盒子 / 圆柱（件自己的坐标）；[] = 不挡路 */
+/**
+ * 镜头要躲的大块（不写 = 一整个包围盒）。走路用的障碍是照着模型算出来的（solids.json，pnpm solids），
+ * 只有 WALL 里的几样两边都算：设施里头有东西在动，不让人走进去；桥的栏杆
+ */
 const PARTS: Record<string, readonly Part[]> = {
-  'arch/castle': [[-15.6, 0, 12.4, 16], [15.6, 0, 12.4, 16]], 'arch/castle_bridge': [[-4.75, 0, 0.3, 19, -6, 1.6], [4.75, 0, 0.3, 19, -6, 1.6]], 'arch/bridge_small': [[-2, 0, 0.2, 8, -4, 1.6], [2, 0, 0.2, 8, -4, 1.6]],
+  'arch/castle': [[-15.6, 0, 12.4, 16], [15.6, 0, 12.4, 16]], 'arch/castle_bridge': [[-5.1, 0, 0.72, 19.4, -6, 1.6], [5.1, 0, 0.72, 19.4, -6, 1.6]], 'arch/bridge_small': [[-2, 0, 0.2, 8, -4, 1.6], [2, 0, 0.2, 8, -4, 1.6]],
   'arch/gate': [[-4.7, 0, 1.1, 2], [4.7, 0, 1.1, 2], [-12.6, 0, 4, 3], [12.6, 0, 4, 3]], 'arch/pier_gate': [[-4.5, 0, 0.6], [4.5, 0, 0.6]], 'arch/fountain': [[0, 0, 5.6]], 'arch/barn': [[0, -1, 7, 5]], 'arch/windmill': [[0, 0, 4]], 'arch/bandstand': [[0, 0, 4.6]],
   'rides/carousel_base': [[0, 0, 9.6]], 'rides/teacups_base': [[0, 0, 12.1]], 'rides/beanstalk': [[0, 0, 5.4]], 'rides/bumper_hall': [[-7.5, 9.3, 6, 0.3, 0, 1], [7.5, 9.3, 6, 0.3, 0, 1], [0, -9.3, 13.3, 0.3], [-13.3, 0, 0.3, 9.3], [13.3, 0, 0.3, 9.3], [0, 0, 13, 9]],
   'rides/coaster_station': [[0, 0, 13, 7]], 'rides/ship_frame': [[0, 0, 7.5, 3.4]], 'rides/ferris_frame': [[0, 0, 9, 6]], 'rides/crystal_gate': [[-4.2, 0, 1.2, 4], [4.2, 0, 1.2, 4]],
   'street/lamp': [[0, 0, 0.24]], 'street/signpost': [[0, 0, 0.2]], 'street/clock': [[0, 0, 0.6]], 'props/tulips': [[0, 0, 0.9]], 'props/mushroom_red': [[0, 0, 0.8]], 'props/lollipops': [[0, 0, 1.3]], 'props/picnic': [], 'props/lifebuoy': [[0, 0, 0.3]], 'props/scarecrow': [[0, 0, 0.4]],
 };
+const WALL = /^rides\/(?!crystal)|bridge|fountain|pier_rail/;
 export interface Built { world: World; lamps: { light: PointLight; power: number }[]; missing: string[]; items: { item: Item; y: number; meta: Meta }[] }
 
 export async function buildPark(r: Renderer, models: Models, world: World): Promise<Built> {
@@ -23,7 +28,7 @@ export async function buildPark(r: Renderer, models: Models, world: World): Prom
   // 栈桥：一节节拼；边上一圈栏杆（两块台面相接的地方不立）
   for (const d of DECKS) for (let x = d.x0 + 5; x < d.x1; x += 10) for (let z = d.z0 + 5; z < d.z1; z += 10) if (!all.some((i) => i.id === 'arch/pier' && i.x === x && i.z === z)) all.push({ id: 'arch/pier', x, z, yaw: 0, y: FLAT });
   const deckAt = (x: number, z: number): boolean => DECKS.some((d) => x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1);
-  for (const i of all.filter((q) => q.id === 'arch/pier')) for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) if (!deckAt(i.x + nx * 6, i.z + nz * 6) && coast(i.x + nx * 6, i.z + nz * 6) < 14) for (const k of [-2.5, 2.5]) all.push({ id: 'arch/pier_rail', x: i.x + nx * 4.8 + (nz ? k : 0), z: i.z + nz * 4.8 + (nx ? k : 0), yaw: nx ? Math.PI / 2 : 0, y: FLAT });
+  for (const i of all.filter((q) => q.id === 'arch/pier')) for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) if (!deckAt(i.x + nx * 6, i.z + nz * 6) && coast(i.x + nx * 6, i.z + nz * 6) < 14 && pathGap(i.x + nx * 5, i.z + nz * 5) > 0) for (const k of [-2.5, 2.5]) all.push({ id: 'arch/pier_rail', x: i.x + nx * 4.8 + (nz ? k : 0), z: i.z + nz * 4.8 + (nx ? k : 0), yaw: nx ? Math.PI / 2 : 0, y: FLAT });
   for (const s of STATIONS) all.push({ id: 'arch/railway_station', x: 188 * Math.sin(s.a) - 4.2 * Math.sin(s.a), z: 10 + 157 * Math.cos(s.a) - 4.2 * Math.cos(s.a), yaw: Math.atan2(157 * Math.sin(s.a), 188 * Math.cos(s.a)) });
   const missing = new Set<string>(), lamps: Built['lamps'] = [], items: Built['items'] = [];
   const ids = [...new Set(all.map((i) => i.id))].filter((id) => models.has(id) || (missing.add(id), false));
@@ -37,12 +42,18 @@ export async function buildPark(r: Renderer, models: Models, world: World): Prom
     items.push({ item: i, y, meta: m });
     for (const t of m.lights ?? []) lamps.push({ light: r.lights.add({ position: local(i, y, t.p), color: [1, 0.66, 0.36], intensity: 0, radius: t.radius * 1.15, shadow: false }), power: t.power });
     const h = (m.max[1] - 0) * s;
-    if (i.id === 'arch/pier' || /_station$/.test(i.id) && i.id.startsWith('arch')) continue;
-    const parts: readonly Part[] = PARTS[i.id] ?? (/pier_rail/.test(i.id) ? [[0, 0, 2.5, 0.12]] : [[(m.min[0] + m.max[0]) / 2, (m.min[2] + m.max[2]) / 2, ((m.max[0] - m.min[0]) / 2) * 0.92, ((m.max[2] - m.min[2]) / 2) * 0.92]]);
+    if (i.id === 'arch/pier') continue;
+    const parts: readonly Part[] = i.id === 'arch/railway_station' ? [] : PARTS[i.id] ?? (/pier_rail/.test(i.id) ? [[0, 0, 2.5, 0.12]] : [[(m.min[0] + m.max[0]) / 2, (m.min[2] + m.max[2]) / 2, ((m.max[0] - m.min[0]) / 2) * 0.92, ((m.max[2] - m.min[2]) / 2) * 0.92]]);
     for (const p of parts) {
       const w = { x: i.x + (p[0] * c + p[1] * n) * s, z: i.z + (-p[0] * n + p[1] * c) * s };
-      if (p.length === 3) world.add({ ...w, r: p[2] * s, y0: y - 1, y1: y + h, cam: p[2] * s > 0.8 });
-      else world.add({ ...w, hw: p[2] * s, hd: p[3] * s, yaw: i.yaw, y0: y + (p[4] ?? -1), y1: y + (p[5] ?? h), cam: h > 1.8 && !/bridge|rail/.test(i.id) });
+      const walk = WALL.test(i.id) || !(i.id in solids);
+      if (p.length === 3) world.add({ ...w, r: p[2] * s, y0: y - 1, y1: y + h, cam: p[2] * s > 0.8, walk });
+      else world.add({ ...w, hw: p[2] * s, hd: p[3] * s, yaw: i.yaw, y0: y + (p[4] ?? -1), y1: y + (p[5] ?? h), cam: h > 1.8 && !/bridge|rail/.test(i.id), walk });
+    }
+    const own = (solids as Record<string, { low: number[][]; high: number[][] }>)[i.id];
+    for (const [list, y0, y1] of own ? [[own.low, -1.5, h], [own.high, 1.3, h]] as const : []) for (const q of list) {
+      const w = { x: i.x + (q[0]! * c + q[1]! * n) * s, z: i.z + (-q[0]! * n + q[1]! * c) * s, y0: y + y0 * s, y1: y + y1, cam: false };
+      world.add(q.length === 3 ? { ...w, r: q[2]! * s } : { ...w, hw: q[2]! * s, hd: q[3]! * s, yaw: i.yaw });
     }
   }
   const { decks } = world, rect = (x0: number, x1: number, z0: number, z1: number, y: (x: number, z: number) => number | null): void => void decks.push({ x0, x1, z0, z1, y });
@@ -51,7 +62,7 @@ export async function buildPark(r: Renderer, models: Models, world: World): Prom
   for (const d of DECKS) rect(d.x0 - 1, d.x1, d.z0, d.z1, (x) => mix(ground.at(x, d.z0 + 5), FLAT, Math.min(1, x - d.x0 + 1)));
   for (const q of STATIONS) {
     const sx = 188 * Math.sin(q.a), sz = 10 + 157 * Math.cos(q.a), yaw = Math.atan2(157 * Math.sin(q.a), 188 * Math.cos(q.a)), px = sx - 4.2 * Math.sin(q.a), pz = sz - 4.2 * Math.cos(q.a), y = ground.at(px, pz) + 0.55;
-    rect(px - 13, px + 13, pz - 13, pz + 13, (x, z) => { const u = (x - px) * Math.cos(yaw) - (z - pz) * Math.sin(yaw), v = (x - px) * Math.sin(yaw) + (z - pz) * Math.cos(yaw); return Math.abs(u) < 12 && Math.abs(v) < 3 ? y : null; });
+    rect(px - 13, px + 13, pz - 13, pz + 13, (x, z) => { const u = (x - px) * Math.cos(yaw) - (z - pz) * Math.sin(yaw), v = (x - px) * Math.sin(yaw) + (z - pz) * Math.cos(yaw); const d = Math.max(Math.abs(u) - 12.08, Math.abs(v) - 3.06); return d < 0.5 ? y - 0.55 * Math.max(0, d / 0.5) : null; }); // 边上半米当缓坡：脚先抬起来，身子不插进台沿
   }
   return { world, lamps, missing: [...missing], items };
 }

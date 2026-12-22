@@ -1,6 +1,6 @@
 // 茄子乐园：把地、树、房子、设施、人放到一起，一帧帧往前走。界面（DOM）在 apps/web，两边只靠 Hud 接口说话。
 import { Renderer, createGpuContext, type QualityController } from '@dream/engine';
-import { createSky, type Sky } from '@dream/nature';
+import { createSky, type Sky, type SkyOptions } from '@dream/nature';
 import { SPAWN, World, coast, inland, wrap, type V3 } from '@qie/park';
 import { Camera, type View } from './camera';
 import { Crowd } from './crowd';
@@ -27,6 +27,7 @@ import { train } from './train';
 import { buildPark, type Built } from './world/build';
 import { createCurbs } from './world/curbs';
 import { createNature, trunks } from './world/nature';
+import { createSkyBaker } from './world/skybake';
 import { createTerrain, createWater, loadGround } from './world/terrain';
 import { createCoasterTrack, createRailway } from './world/tracks';
 
@@ -50,12 +51,15 @@ export async function createGame(canvas: HTMLCanvasElement, o: GameOptions): Pro
   const built = await buildPark(r, models, world);
   for (const q of createCoasterTrack(r, pal, ground).posts) world.add({ x: q.x, z: q.z, r: 0.45, y0: -2, y1: q.y, cam: false });
   const rails = createRailway(r, pal, ground);
+  // 铁路过河的木架桥：走得上去，桥下的水边穿不过去
+  const high = rails.frames.filter((f) => f.p[1] - ground.at(f.p[0], f.p[2]) > 0.55);
+  for (const f of high) world.decks.push({ x0: f.p[0] - 1.5, x1: f.p[0] + 1.5, z0: f.p[2] - 1.5, z1: f.p[2] + 1.5, y: (x, z) => (Math.abs((x - f.p[0]) * f.r[0] + (z - f.p[2]) * f.r[2]) < 1.15 && Math.abs((x - f.p[0]) * f.t[0] + (z - f.p[2]) * f.t[2]) < 0.6 ? f.p[1] - 0.1 : null) });
   mark('build');
   stage('种树', 0.65);
   const nature = await createNature(r, o.base, ground, pal.get('timber_dark'));
   for (const t of trunks(nature.spots)) world.add({ x: t.x, z: t.z, r: t.r, y0: -2, y1: 40, cam: false });
   mark('nature');
-  const sky = createSky(r, { ground: ground.at, envSize: o.phone ? 256 : 512, onApply: (d) => {
+  const envSize = o.phone ? 256 : 512, skyLook: SkyOptions = { ground: ground.at, envSize, onApply: (d) => {
     const dark = 1 - d.day;
     pal.night(dark < 0.25 ? 0 : (dark - 0.25) / 0.75);
     for (const l of built.lamps) l.light.intensity = dark < 0.3 ? 0 : l.power * 2.4 * Math.min(1, (dark - 0.3) * 2);
@@ -64,9 +68,9 @@ export async function createGame(canvas: HTMLCanvasElement, o: GameOptions): Pro
     light.color = light.color.map((v, i) => v * (1 + (sun[i]! - 1) * warm)) as V3;
     light.ambientSky = light.ambientSky.map((v, i) => v * [0.82, 0.86, 0.98][i]!) as V3;
     Object.assign(r.fog, { start: 160, end: 1500, opacity: Math.min(r.fog.opacity, 0.72) });
-  } });
+  } }, sky = createSky(r, skyLook), baker = createSkyBaker(r, skyLook, envSize);
   sky.weather = 'clear';
-  const setHour = (h: number): void => { sky.hour = h; sky.apply(); };
+  const setHour = (h: number): void => { sky.hour = h; baker.apply(sky); };
   setHour(o.hour ?? 16);
   stage('叫醒玩偶', 0.85);
   const save = loadSave();
@@ -89,7 +93,7 @@ export async function createGame(canvas: HTMLCanvasElement, o: GameOptions): Pro
   mark('rides');
   player.onStep = (kind, p, v) => { if (kind === 'step') sound.step(v, ground.at(p[0], p[2]) < p[1] - 0.05 || coast(p[0], p[2]) > 20); else if (kind === 'land') sound.squeak(); };
   const wear = async (hat: string | null): Promise<void> => { save.hat = hat; store(save); kin[who].wear(hat ? await models.load(`hats/${hat}`) : null); };
-  const fit = (sit: boolean): void => { player.puppet.scale = TRIO[who][sit ? 'sit' : 'walk']; player.girth = TRIO[who].r; };
+  const fit = (sit: boolean): void => { player.puppet.scale = TRIO[who][sit ? 'sit' : 'walk']; };
   [...(Object.keys(TRIO) as Kin[])].filter((k) => k !== who).forEach((k, i) => { kin[k].scale = TRIO[k].walk; const x0 = SPAWN.x + (i ? 1 : -1) * 2.6, z0 = SPAWN.z - 4.5; waiting.set(k, { p: [x0, ground.at(x0, z0), z0], yaw: (i ? -1 : 1) * 0.35 }); });
   fit(false);
   /** 换一只茄子：换下来的那只留在对方站的地方 */
@@ -127,7 +131,8 @@ export async function createGame(canvas: HTMLCanvasElement, o: GameOptions): Pro
       }
       for (const [k, s] of waiting) { const d = Math.hypot(player.p[0] - s.p[0], player.p[2] - s.p[2]), b = kin[k]; b.inst.visible = Math.hypot(cam.eye[0] - s.p[0], cam.eye[2] - s.p[2]) < 150; if (!b.inst.visible) continue; if (d < 9 && !riding) s.yaw += wrap(Math.atan2(player.p[0] - s.p[0], player.p[2] - s.p[2]) - s.yaw) * Math.min(1, dt * 3); b.act = d < 5 && !riding ? 'wave' : 'idle'; b.update(dt, pose(s.p, s.yaw)); }
       cam.apply(dt, game.fixed ?? v ?? player.view(dt, c));
-      crowd.update(dt, cam.eye, riding ? [0, -99, 0] : player.p); show.update(dt, hourAt); gold.update(dt);
+      crowd.update(dt, cam.eye, riding ? [0, -99, 0] : player.p, player.puppet.radius); show.update(dt, hourAt); baker.update();
+      world.people = [...crowd.softs, ...show.softs, ...[...waiting].map(([k, s]) => ({ x: s.p[0], y: s.p[1], z: s.p[2], r: kin[k].radius }))]; gold.update(dt);
       nature.update(cam.eye);
       r.pusher.position = [...player.p] as V3; r.pusher.radius = 0.7; r.wind.strength = 0.5;
       sky.update(dt, cam.eye, cam.forward);

@@ -64,6 +64,8 @@ export function createCoasterTrack(r: Renderer, pal: Palette, ground: Ground): {
   for (const q of [-1, 1]) { const x = tp[0] + 4.6 * q, g = ground.at(x, tp[2]); post.rod([x, g - 0.4, tp[2]], [x, tp[1] + 0.2, tp[2]], 0.3, 12); foot.rod([x, g - 0.4, tp[2]], [x, g + 0.35, tp[2]], 0.56, 12); posts.push({ x, z: tp[2], y: tp[1] }); }
   post.rod([tp[0] - 4.8, tp[1], tp[2]], [tp[0] + 4.8, tp[1], tp[2]], 0.22, 12);
   post.add(r, pal, 'coaster-posts', 'paint_lilac'); foot.add(r, pal, 'coaster-feet', 'trim_cream');
+  // 轨道贴着地的地方，人从旁边走不能穿过去
+  F.forEach((f, i) => { if (i % 2 === 0 && f.p[1] - ground.at(f.p[0], f.p[2]) < 2.6) posts.push({ x: f.p[0], z: f.p[2], y: f.p[1] + 0.2 }); });
   return { posts };
 }
 

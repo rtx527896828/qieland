@@ -11,7 +11,7 @@ export async function beanstalk(x: Ctx): Promise<Ride> {
   let y = LOW, v = 0, mode: 'wait' | 'up' | 'hold' | 'fall' | 'brake' | 'down' = 'wait', clock = 3, riding = false, round = 0, marks: number[] = [], spinA = 0, view = 0, auto = false, pitch = 0;
   const gx = item.x + Math.sin(item.yaw) * 8.4, gz = item.z + Math.cos(item.yaw) * 8.4, at = () => chain(base, shift(0, y, 0, spinA));
   return {
-    id: 'beanstalk', name: '魔豆跳楼塔', verb: '系好安全带', at: [{ x: gx, z: gz, r: 3.4 }], help: '往下掉到绿带里按 E / 空格 拉闸 · 越靠下分越高，掉过了不算', exit: { x: gx, z: gz, yaw: item.yaw },
+    id: 'beanstalk', name: '魔豆跳楼塔', verb: '系好安全带', at: [{ x: gx, z: gz, r: 3.4 }], help: '往下掉到绿带里按 E / 空格 拉闸 · 越靠下分越高，掉过了不算', exit: { x: gx + Math.sin(item.yaw) * 0.9, z: gz + Math.cos(item.yaw) * 0.9, yaw: item.yaw },
     tick(dt) {
       clock -= dt;
       if (mode === 'wait' && clock < 0 ) mode = 'up';

@@ -22,11 +22,11 @@ export const shift = (x: number, y: number, z: number, yaw = 0, pitch = 0, roll 
 };
 export const apply = (m: ArrayLike<number>, p: readonly number[]): V3 => [0, 1, 2].map((i) => m[i]! * p[0]! + m[4 + i]! * p[1]! + m[8 + i]! * p[2]! + m[12 + i]!) as V3;
 
-/** 大中小三只茄子：走路时多大、坐进设施时多大、帽子放大几倍、占多宽 */
+/** 大中小三只茄子：走路时多大、坐进设施时多大、帽子放大几倍 */
 export const TRIO = {
-  eggplant: { name: '小茄子', note: '挂件款，有两条灯芯绒小短腿', walk: 0.92, sit: 1, hat: 0.86, r: 0.3 },
-  eggplant_m: { name: '中茄子', note: '经典款，没有腿，一蹦一蹦地走', walk: 1.15, sit: 0.95, hat: 0.95, r: 0.38 },
-  eggplant_l: { name: '大茄子', note: '大号，圆滚滚的，像不倒翁一样摇着走', walk: 1.6, sit: 0.88, hat: 1.08, r: 0.58 },
+  eggplant: { name: '小茄子', note: '挂件款，有两条灯芯绒小短腿', walk: 0.92, sit: 1, hat: 0.86 },
+  eggplant_m: { name: '中茄子', note: '经典款，没有腿，一蹦一蹦地走', walk: 1.15, sit: 0.95, hat: 0.95 },
+  eggplant_l: { name: '大茄子', note: '大号，圆滚滚的，像不倒翁一样摇着走', walk: 1.6, sit: 0.88, hat: 1.08 },
 } as const;
 export type Kin = keyof typeof TRIO;
 export const isKin = (s: unknown): s is Kin => typeof s === 'string' && Object.hasOwn(TRIO, s);
@@ -49,6 +49,9 @@ export class Puppet {
   private sway = 0; private swayV = 0; private lastTilt = 0;
   private readonly world: M4[] = NAMES.map(() => new Float32Array(16));
   readonly root: M4 = new Float32Array(16);
+  /** 占多宽、多高（米） */
+  get radius(): number { const { min, max } = this.model.meta; return ((max[0] - min[0] + max[2] - min[2]) / 4) * 0.94 * this.scale; }
+  get tall(): number { return this.model.meta.max[1] * this.scale; }
   private readonly legs: number;
   /** 没有腿：蹦着走，坐下时底就贴着座位 */
   readonly legless: boolean;

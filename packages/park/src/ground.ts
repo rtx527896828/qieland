@@ -1,6 +1,6 @@
 // 地面有多高、地上铺着什么。先按公式算成 1 米一格的表，之后都查表（草、树、走路每帧问很多次）。
 import { COASTER } from './coaster';
-import { CASTLE, FLAT, HUB, LAKE, MOUNT, RIDES, RIVER, BOOTHS, pathGap, railGap } from './layout';
+import { BRIDGES, CASTLE, FLAT, HUB, LAKE, MOUNT, RIDES, RIVER, BOOTHS, pathGap, railGap } from './layout';
 import { clamp, fbm, mix, noise, ss, toLine } from './math';
 
 export const X0 = -260, Z0 = -210, NX = 540, NZ = 430; // 格点数 = NX + 1、NZ + 1，1 米一格
@@ -43,6 +43,11 @@ export function rawHeight(x: number, z: number): number {
   // 湖和河：岸边一条缓坡下去
   const w = inland(x, z);
   if (w > -7 && c > -8) h = mix(h, Math.min(h, mix(0.35, -2.6, ss(0, 7, w))), ss(-6, 0.2, w));
+  // 桥头：岸边的缓坡不能从桥面底下就开始往下掉，垫平到桥身里面一米，两边再斜下去
+  for (const b of BRIDGES) {
+    const u = Math.abs(x - b.x) - b.hw - 0.6, v = Math.abs(z - b.z) - b.hd;
+    if (u < 5 && v > -3 && v < 9) h = Math.max(h, mix(h, FLAT, ss(4, 0, u) * ss(-3, -1, v)));
+  }
   // 过山车经过的地方把山削开
   if (x > 40 && x < 170 && z > -140 && z < -24) {
     let cut = Infinity;

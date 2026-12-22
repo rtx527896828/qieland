@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOOTHS, COASTER, HUB, ITEMS, MARKS, PATHS, RAIL, RIDES, SPAWN, STATIONS, World, buildGround, coast, heights, inland, pathGap, railGap, startCoaster, stepCoaster } from './index';
+import { BOOTHS, BRIDGES, COASTER, HUB, ITEMS, MARKS, PATHS, RAIL, RIDES, SPAWN, STATIONS, World, buildGround, coast, heights, inland, pathGap, railGap, startCoaster, stepCoaster } from './index';
 
 const ground = buildGround(heights());
 describe('过山车', () => {
@@ -32,6 +32,14 @@ describe('走路', () => {
     expect(p[2]).toBeGreaterThan(SPAWN.z - 2.6); expect(p[0]).toBeGreaterThan(SPAWN.x + 1);
   });
   it('广场是平的', () => { for (let a = 0; a < 6; a += 0.5) expect(ground.at(HUB.x + 20 * Math.sin(a), HUB.z + 20 * Math.cos(a))).toBeCloseTo(ground.at(HUB.x, HUB.z), 1); });
+  it('两座桥两头的地面和桥面接得上，路正对着桥', () => {
+    for (const b of BRIDGES) for (const s of [-1, 1]) for (const d of [-0.5, 0, 1, 2, 4]) { const z = b.z + s * (b.hd + d); for (const u of [-1, 0, 1]) expect(ground.at(b.x + u * (b.hw - 0.3), z), `${b.x},${z}`).toBeGreaterThan(2.25); expect(pathGap(b.x, z)).toBeLessThan(-1.5); }
+  });
+  it('人站在格子边上也查得到隔壁格子的障碍；人和人不叠在一起', () => {
+    const w = new World(ground); w.add({ x: HUB.x + 0.3, z: HUB.z, r: 0.2, y0: 0, y1: 5 });
+    const [x] = w.move([HUB.x - 0.1, 2.4, HUB.z], 0, 0, 0.3); expect(Math.abs(x - HUB.x - 0.3)).toBeGreaterThan(0.49);
+    const [a] = new World(ground).move([10.2, 2.4, 60], -0.1, 0, 0.3, 1.2, [{ x: 10, y: 2.4, z: 60, r: 0.3 }]); expect(a).toBeGreaterThan(10.59);
+  });
   it('走不进海里', () => {
     const w = new World(ground); let p: [number, number, number] = [SPAWN.x, 2.4, SPAWN.z];
     for (let k = 0; k < 400; k++) { const [x, z] = w.move(p, 0.01, 0.15); p = [x, w.floor(x, z, p[1]), z]; }

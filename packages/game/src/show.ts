@@ -1,6 +1,6 @@
 // 热闹：喷泉的水、火车和烟囱的烟、傍晚的花车巡游、入夜的烟花。
 import { createFireworks } from './fireworks';
-import { HUB, clamp, rng, wrap, type V3 } from '@qie/park';
+import { HUB, clamp, rng, wrap, type Soft, type V3 } from '@qie/park';
 import { Puppet, pose } from './puppet';
 import { chain, put, seat, spin, type Ctx } from './rides/ride';
 import { onSmoke } from './train';
@@ -12,7 +12,7 @@ import type { Loaded, Meta } from './models';
 const WAY: readonly [number, number][] = [[0, -58], [0, -30], [0, -13], [0, 23], [0, 34], [9, 39], [14.5, 48], [14.5, 57], [9, 66], [0, 71], [0, 77.5], [2.6, 80.5], [0, 84], [0, 108.5], [-2.4, 112], [0, 115.5], [0, 146]];
 export const PARADE = { from: 18.7, to: 20 }, FIRE = { from: 20, to: 21.4 };
 
-export async function createShow(x: Ctx, items: { item: Item; y: number; meta: Meta }[]): Promise<{ update(dt: number, hour: number): void; readonly marching: boolean }> {
+export async function createShow(x: Ctx, items: { item: Item; y: number; meta: Meta }[]): Promise<{ update(dt: number, hour: number): void; readonly marching: boolean; readonly softs: Soft[] }> {
   const L = [0]; for (let i = 1; i < WAY.length; i++) L.push(L[i - 1]! + Math.hypot(WAY[i]![0] - WAY[i - 1]![0], WAY[i]![1] - WAY[i - 1]![1]));
   const len = L.at(-1)!, rnd = rng(5), at = (s: number): { x: number; z: number; yaw: number } => { let i = 1; while (i < L.length - 1 && L[i]! < s) i++; const a = WAY[i - 1]!, b = WAY[i]!, t = clamp((s - L[i - 1]!) / (L[i]! - L[i - 1]!)); return { x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t, yaw: Math.atan2(b[0] - a[0], b[1] - a[1]) }; };
   // 队伍：两只领头、大茄子、后面三排跟着跳的
@@ -29,6 +29,7 @@ export async function createShow(x: Ctx, items: { item: Item; y: number; meta: M
   let s = -1, wet = 0, puff = 0, confetti = 0, clap = 0, firing = false;
   return {
     get marching() { return s >= 0; },
+    get softs() { return s < 0 ? [] : troupe.map((t) => ({ x: t.p[0], y: t.p[1], z: t.p[2], r: t.d.radius })); },
     update(dt, hour) {
       const p = x.player.p;
       if (sails && hub) { turn += dt * 0.42; sails.setMatrix(chain(hub, spin('z', turn))); }

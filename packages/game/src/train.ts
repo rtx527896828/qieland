@@ -7,6 +7,7 @@ const GAPS = [0, 5, 9.6, 14.2], STOP = 13, SITS = [[1, 1], [3, 1], [3, 2], [1, 2
 export async function train(x: Ctx, track: Track): Promise<Ride & { inTown(): boolean }> {
   const [loco, coach] = await Promise.all(['train_loco', 'train_coach'].map((n) => x.models.load(`rides/${n}`)));
   const cars = GAPS.map((_, i) => ({ l: i ? coach! : loco!, inst: put(x, i ? coach! : loco!) })), riders: Puppet[] = await Promise.all(Array.from({ length: 5 }, () => x.crowd.doll()));
+  const hulls = cars.map((c) => { const { min, max } = c.l.meta, b = { x: 0, z: 0, yaw: 0, y0: 0, y1: 0, hw: max[0], hd: (max[2] - min[2]) / 2 }; x.world.movers.push(b); return b; });
   // 每一站车头停在哪儿：站台中心对着车厢中间
   const stops = STATIONS.map((q) => { const p: [number, number] = [188 * Math.sin(q.a), 10 + 157 * Math.cos(q.a)]; let b = 0, d = 1e9; track.frames.forEach((f, i) => { const e = Math.hypot(f.p[0] - p[0], f.p[2] - p[1]); if (e < d) { d = e; b = i; } }); return { s: (b * track.step + 7) % track.length, name: q.name, x: p[0], z: p[1] }; });
   let s = stops[0]!.s, v = 0, rest = STOP, next = 1, riding = false, yaw = 0, pitch = 0.05, rode = 0, seen = 0, off: { x: number; z: number; yaw: number } = { x: 0, z: 0, yaw: 0 }, puff = 0;
@@ -24,7 +25,7 @@ export async function train(x: Ctx, track: Track): Promise<Ride & { inTown(): bo
       const ahead = track.at(s + 5), block = !riding && Math.hypot(ahead.p[0] - x.player.p[0], ahead.p[2] - x.player.p[2]) < 4.5;
       if (rest > 0) { rest -= dt; v = 0; if (rest <= 0) { x.sound.song(null); if (Math.hypot(posOf(m(0))[0] - x.player.p[0], posOf(m(0))[2] - x.player.p[2]) < 60 || riding) x.sound.whistle(); } }
       else { const left = to(), goal = block ? 0 : Math.min(8.2, Math.sqrt(2 * 0.9 * Math.max(0, left)) + 0.15); v += clamp(goal - v, -3 * dt, 1.1 * dt); s += v * dt; if (left < 0.25) { rest = STOP; next = (next + 1) % stops.length; seen++; if (riding) x.hud.title(stops[(next + stops.length - 1) % stops.length]!.name, '按 E 下车'); } }
-      cars.forEach((c, i) => c.inst.setMatrix(m(i)));
+      cars.forEach((c, i) => { const q = m(i); c.inst.setMatrix(q); Object.assign(hulls[i]!, { x: q[12]!, z: q[14]!, yaw: Math.atan2(q[8]!, q[10]!), y0: q[13]! - 0.6, y1: q[13]! + c.l.meta.max[1] }); });
       riders.forEach((p, i) => { p.act = 'sit'; p.update(dt, chain(m(SITS[i]![0]), seat(coach!, `rider${SITS[i]![1]}`)), { look: Math.sin(x.now() * 0.4 + i * 2) * 0.7 }); });
       puff -= dt * (0.6 + v * 0.35);
       if (puff < 0) { puff = 1; const c = posOf(chain(m(0), seat(loco!, 'chimney'))); smoke?.(c, v); }

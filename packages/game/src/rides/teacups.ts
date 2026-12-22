@@ -30,7 +30,7 @@ export async function teacups(x: Ctx): Promise<Ride> {
       }
       me.w = Math.max(0.6, me.w - me.w * dt * 0.16); me.w = Math.min(me.w, 11); top = Math.max(top, me.w);
       const m = cup(0), rpm = (me.w * 60) / (Math.PI * 2);
-      x.player.puppet.act = 'sit'; x.player.puppet.update(dt, chain(m, seat(me.l, 'rider0'), shift(0, -0.2, 0)), { tilt: clamp(me.w * 0.05, 0, 0.45) });
+      x.player.puppet.act = 'sit'; x.player.puppet.update(dt, chain(m, seat(me.l, 'rider0'), shift(0, 0.03, 0.04)), { tilt: clamp(me.w * 0.05, 0, 0.45) });
       x.hud.meter('拍子', 1 - Math.abs(off) * 2, [0.82, 1]); x.hud.score(`每分钟 ${Math.round(rpm)} 圈　${Math.ceil(TIME - t)} 秒`);
       if (t > TIME) {
         riding = false; x.sound.song(null); x.player.dizzy = 3 + top * 0.8;

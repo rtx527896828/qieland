@@ -10,7 +10,7 @@ export async function ship(x: Ctx): Promise<Ride> {
   let view = 0, a = 0.5, w = 0, riding = false, t = 0, top = 0, last = 0, hit = 0, combo = 0;
   const gx = item.x + Math.sin(item.yaw) * 6.4, gz = item.z + Math.cos(item.yaw) * 6.4;
   return {
-    id: 'ship', name: '茄子海盗船', verb: '上船', at: [{ x: gx, z: gz, r: 3.4 }], help: '船荡到最低的那一下按 E / 空格 使劲', exit: { x: gx, z: gz, yaw: item.yaw }, views: true,
+    id: 'ship', name: '茄子海盗船', verb: '上船', at: [{ x: gx, z: gz, r: 3.4 }], help: '船荡到最低的那一下按 E / 空格 使劲', exit: { x: gx + Math.sin(item.yaw) * 1.9, z: gz + Math.cos(item.yaw) * 1.9, yaw: item.yaw }, views: true,
     tick(dt) {
       const n = 4, h = dt / n;
       for (let i = 0; i < n; i++) { w += -K * Math.sin(a) * h; if (riding) w -= w * 0.05 * h; else { const e = (w * w) / 2 + K * (1 - Math.cos(a)); w += Math.sign(w || 1) * (K * (1 - Math.cos(0.85)) - e) * 0.25 * h; } a += w * h; }

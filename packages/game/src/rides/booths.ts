@@ -4,8 +4,10 @@ import type { View } from '../camera';
 import { HATS } from '../crowd';
 import { apply, pose, shift, type Puppet } from '../puppet';
 import { store, type SaveData } from '../save';
-import { chain, ease, frameOf, medal, posOf, put, seat, type Ctx, type Ride } from './ride';
+import { chain, ease, frameOf, medal, posOf, put, seat, spin, type Ctx, type Ride } from './ride';
 
+/** 套圈用的圈比铜环大一号 */
+const RING = Float32Array.of(1.4, 0, 0, 0, 0, 1.4, 0, 0, 0, 0, 1.4, 0, 0, 0, 0, 1);
 const front = (i: { x: number; z: number; yaw: number }, d: number): { x: number; z: number; yaw: number } => ({ x: i.x + Math.sin(i.yaw) * d, z: i.z + Math.cos(i.yaw) * d, yaw: i.yaw });
 /** 画面上指着的点离哪个最近（像素坐标由相机算） */
 function pick(x: Ctx, pts: V3[], px: number, py: number): number {
@@ -18,7 +20,7 @@ function pick(x: Ctx, pts: V3[], px: number, py: number): number {
 
 export async function ringToss(x: Ctx): Promise<Ride> {
   const item = BOOTHS.ring, base = frameOf(x, item), booth = await x.models.load('street/booth_ring'), hoop = await x.models.load('rides/brass_ring');
-  const necks = Array.from({ length: 9 }, (_, i) => apply(chain(base, seat(booth, `bottle${i}`)), [0, 0.3, 0])), won = new Set<number>(), rings: { i: ReturnType<typeof put>; p: V3; v: V3; live: boolean; tilt: number }[] = [];
+  const necks = Array.from({ length: 9 }, (_, i) => apply(chain(base, seat(booth, `bottle${i}`)), [0, 0.3, 0])), won = new Set<number>(), rings: { i: ReturnType<typeof put>; p: V3; v: V3; live: boolean; tilt: number; /** 平着转 */ spin: number }[] = [];
   let left = 0, yaw = 0, pitch = 0, power = 0, charging = false, clock = 0, playing = false, points = 0, lag = 0;
   const stand = front(item, 3.4), WORTH = [1, 1, 1, 2, 2, 2, 3, 3, 3], eye = (): V3 => apply(base, [0, 1.75, 3.5]);
   const aim = (): V3 => { const c = Math.cos(pitch), s = apply(base, [0, 0, 0]), q = apply(base, [-Math.sin(yaw) * c, Math.sin(pitch), -Math.cos(yaw) * c]); return sub(q, s); };
@@ -36,12 +38,12 @@ export async function ringToss(x: Ctx): Promise<Ride> {
       lag = Math.min(lag + dt, 0.2); const n = Math.floor(lag * 60); lag -= n / 60; // 固定步长：和预测的光点走同一条线
       for (const q of rings) {
         for (let k = 0; k < n && q.live; k++) {
-          q.v[1] -= 9.81 / 60; q.p = [q.p[0] + q.v[0] / 60, q.p[1] + q.v[1] / 60, q.p[2] + q.v[2] / 60]; q.tilt *= 0.967;
+          q.v[1] -= 9.81 / 60; q.p = [q.p[0] + q.v[0] / 60, q.p[1] + q.v[1] / 60, q.p[2] + q.v[2] / 60]; q.tilt *= 0.985; q.spin += 0.2;
           const hit = catches(q.p, q.v[1]);
           if (hit >= 0) { won.add(hit); q.live = false; q.p = [necks[hit]![0], necks[hit]![1] - 0.2, necks[hit]![2]]; q.tilt = 0.1; points += WORTH[hit]!; x.sound.coin(); x.hud.pop(`套中！+${WORTH[hit]}`); }
           else if (q.p[1] < base[13]! + 0.4 + (q.p[1] < necks[0]![1] - 0.5 ? 0 : 0) || Math.hypot(q.p[0] - item.x, q.p[2] - item.z) > 9) { q.live = false; x.sound.clack(); if (playing) x.hud.pop('没套住', false); }
         }
-        q.i.setMatrix(chain(pose(q.p, 0), shift(0, 0, 0, 0, Math.PI / 2 + q.tilt)));
+        q.i.setMatrix(chain(pose(q.p, q.spin), spin('z', Math.PI / 2 + q.tilt * Math.cos(q.spin * 1.7)), RING));
       }
     },
     stop() { playing = false; charging = false; },
@@ -62,7 +64,7 @@ export async function ringToss(x: Ctx): Promise<Ride> {
       }
       else if (charging) {
         charging = false; left--; clock = 0.5; const o = start(power);
-        rings.push({ i: put(x, hoop), p: o.p, v: o.v, live: true, tilt: 0.5 }); power = 0; x.sound.whoosh();
+        rings.push({ i: put(x, hoop), p: o.p, v: o.v, live: true, tilt: 0.3, spin: 0 }); power = 0; x.sound.whoosh();
       }
       clock -= dt; x.hud.meter('力道', power); x.hud.score(`圈 ${left}　得分 ${points}`);
       if (left === 0 && clock < -1.8) { playing = false; x.hud.result({ ride: 'ring', name: '套圈摊', medal: medal(points, 2, 5, 9), lines: [`套中 ${won.size} 个，${points} 分`] }); return null; }

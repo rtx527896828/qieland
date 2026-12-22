@@ -2,7 +2,9 @@
 import type { Ground } from './ground';
 import { clamp, type V3 } from './math';
 
-export interface Block { x: number; z: number; /** 圆柱半径；或盒子半宽、半深加朝向 */ r?: number; hw?: number; hd?: number; yaw?: number; y0: number; y1: number; /** 镜头要不要躲它（细柱子不用） */ cam?: boolean }
+export interface Block { x: number; z: number; /** 圆柱半径；或盒子半宽、半深加朝向 */ r?: number; hw?: number; hd?: number; yaw?: number; y0: number; y1: number; /** 镜头要不要躲它（细柱子不用） */ cam?: boolean; /** 只给镜头躲，走路不管 */ walk?: boolean }
+/** 会动的人：圆柱，互相挡 */
+export interface Soft { x: number; y: number; z: number; r: number }
 /** 台面：给位置，返回那儿的高度；不在台面上返回 null */
 export interface Deck { x0: number; x1: number; z0: number; z1: number; y(x: number, z: number): number | null }
 const CELL = 10, STEP = 0.62, WADE = -0.05; // 最多湿个脚
@@ -11,11 +13,14 @@ export class World {
   private readonly cells = new Map<number, Block[]>();
   readonly blocks: Block[] = [];
   readonly decks: Deck[] = [];
+  /** 每帧在挪的障碍（小火车）；站着、走着的人 */
+  readonly movers: Block[] = [];
+  people: Soft[] = [];
   constructor(readonly ground: Ground) {}
   private key(i: number, j: number): number { return (i + 500) * 1000 + j + 500; }
   add(b: Block): Block {
     this.blocks.push(b);
-    const q = b.r ?? Math.hypot(b.hw!, b.hd!);
+    const q = (b.r ?? Math.hypot(b.hw!, b.hd!)) + 1; // 多登记一个身位：人站在隔壁格子里也要查到它
     for (let i = Math.floor((b.x - q) / CELL); i <= Math.floor((b.x + q) / CELL); i++) for (let j = Math.floor((b.z - q) / CELL); j <= Math.floor((b.z + q) / CELL); j++) { const k = this.key(i, j), l = this.cells.get(k); if (l) l.push(b); else this.cells.set(k, [b]); }
     return b;
   }
@@ -26,13 +31,15 @@ export class World {
     return h;
   }
   /** 从 p 挪 (dx, dz)：挡住的方向滑开。返回新的 x、z */
-  move(p: V3, dx: number, dz: number, r = 0.32, tall = 1.2): [number, number] {
+  move(p: V3, dx: number, dz: number, r = 0.32, tall = 1.2, people: readonly Soft[] = []): [number, number] {
     let x = p[0], z = p[2];
     const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.25));
     for (let i = 0; i < n; i++) {
       x += dx / n; z += dz / n;
-      for (let pass = 0; pass < 2; pass++) for (const b of this.cells.get(this.key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? []) {
-        if (b.y1 < p[1] + 0.3 || b.y0 > p[1] + tall) continue;
+      for (const q of people) { const ex = x - q.x, ez = z - q.z, m = q.r + r, d = Math.hypot(ex, ez); if (d < m && q.y < p[1] + tall && q.y > p[1] - 1.2) { x = q.x + (d > 1e-3 ? ex / d : 1) * m; z = q.z + (d > 1e-3 ? ez / d : 0) * m; } }
+      const near = this.cells.get(this.key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? [];
+      for (let pass = 0; pass < 2; pass++) for (const b of this.movers.length ? [...this.movers, ...near] : near) {
+        if (b.walk === false || b.y1 < p[1] + 0.3 || b.y0 > p[1] + tall) continue;
         const ex = x - b.x, ez = z - b.z;
         if (b.r !== undefined) {
           const d = Math.hypot(ex, ez), m = b.r + r;
