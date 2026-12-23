@@ -44,7 +44,9 @@ export interface Game { r: Renderer; sky: Sky; pal: Palette; models: Models; bui
 export async function createGame(canvas: HTMLCanvasElement, o: GameOptions): Promise<Game> {
   const stage = o.onStage ?? (() => {}), t0 = performance.now(), took: Record<string, number> = {}, mark = (n: string): void => { took[n] = Math.round(performance.now() - t0); };
   stage('点灯', 0.05);
-  const r = await Renderer.create(await createGpuContext(canvas), { onError: o.onError ?? console.error, maxParticles: o.phone ? 5000 : 14000, ...o.quality?.options });
+  const r = await Renderer.create(await createGpuContext(canvas), { onError: o.onError ?? console.error, maxParticles: o.phone ? 5000 : 14000,
+    // 园子里不下雪不下雨，也没有这几样料子：不编进着色器，平板上一帧省两三毫秒
+    omit: ['weather', 'layers', 'detail', 'hair', 'skin', ...(o.phone ? (['mirror'] as const) : [])], ...o.quality?.options });
   applyLook(r, o.phone);
   const [pal, { ground, control }] = await Promise.all([createPalette(r, o.base), loadGround(o.base)]);
   mark('palette');
