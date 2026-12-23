@@ -56,7 +56,7 @@ export async function createGame(canvas: HTMLCanvasElement, o: GameOptions): Pro
   mark('terrain');
   stage('盖房子', 0.4);
   const small = createNear(o.phone ? 0.6 : 1);
-  const built = await buildPark(r, models, world, small, o.phone);
+  const built = await buildPark(r, pal, models, world, small, o.phone);
   for (const q of createCoasterTrack(r, pal, ground, o.phone).posts) world.add({ x: q.x, z: q.z, r: 0.45, y0: -2, y1: q.y, cam: false });
   const rails = createRailway(r, pal, ground, o.phone);
   // 铁路过河的木架桥：走得上去，桥下的水边穿不过去

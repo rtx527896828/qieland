@@ -2,6 +2,7 @@
 import type { Instance, Mesh, PointLight, Renderer } from '@dream/engine';
 import { BOOTHS, DECKS, FLAT, ITEMS, RIDES, STATIONS, World, coast, mix, pathGap, railGap, yards, type Item } from '@qie/park';
 import type { Meta, Models } from '../models';
+import type { Palette } from '../palette';
 import { SMALL, outland, type Near } from './near';
 import solids from './solids.json';
 
@@ -24,7 +25,7 @@ const PARTS: Record<string, readonly Part[]> = {
 const WALL = /^rides\/(?!crystal)|bridge|fountain|pier_rail/;
 export interface Built { world: World; lamps: { light: PointLight; power: number }[]; missing: string[]; items: { item: Item; y: number; meta: Meta }[]; /** 手机上：离得远的小摆件先不画。每帧叫 */ cull(eye: readonly number[]): void }
 
-export async function buildPark(r: Renderer, models: Models, world: World, near: Near, phone = false): Promise<Built> {
+export async function buildPark(r: Renderer, pal: Palette, models: Models, world: World, near: Near, phone = false): Promise<Built> {
   const all: Item[] = [...ITEMS.filter((i) => !/hydrangea|tulips/.test(i.id) || (pathGap(i.x, i.z) > 0.9 && yards(i.x, i.z) > 1.2 && railGap(i.x, i.z) > 3)), ...Object.values(RIDES), ...Object.values(BOOTHS), { id: 'rides/crystal_gate', x: 117, z: -53.2, yaw: Math.PI / 2 - 0.05, y: 2.9 }];
   // 栈桥：一节节拼；边上一圈栏杆（两块台面相接的地方不立）
   for (const d of DECKS) for (let x = d.x0 + 5; x < d.x1; x += 10) for (let z = d.z0 + 5; z < d.z1; z += 10) if (!all.some((i) => i.id === 'arch/pier' && i.x === x && i.z === z)) all.push({ id: 'arch/pier', x, z, yaw: 0, y: FLAT });
@@ -34,14 +35,14 @@ export async function buildPark(r: Renderer, models: Models, world: World, near:
   const missing = new Set<string>(), lamps: Built['lamps'] = [], items: Built['items'] = [];
   const ids = [...new Set(all.map((i) => i.id))].filter((id) => models.has(id) || (missing.add(id), false));
   const got = new Map((await Promise.all(ids.map((id) => models.load(id)))).map((l) => [l.id, l]));
-  const { ground } = world, small: { inst: Instance; x: number; z: number; far: number }[] = [], shades = new Map<string, Mesh>(), grey = phone ? r.createMaterial({ name: 'shade', kind: 'pbr', baseColor: [1, 1, 1, 1], roughness: 1 }) : null;
+  const { ground } = world, small: { inst: Instance; x: number; z: number; far: number }[] = [], plains = new Map<string, [shade: Mesh, far: Mesh]>(), grey = phone ? r.createMaterial({ name: 'shade', kind: 'pbr', baseColor: [1, 1, 1, 1], roughness: 1 }) : null, pairs: { inst: Instance; plain: Instance; x: number; z: number; r: number; far: boolean }[] = [];
   for (const i of all) {
     const l = got.get(i.id);
     if (!l) continue;
     const y = i.y ?? ground.at(i.x, i.z), s = i.s ?? 1, c = Math.cos(i.yaw), n = Math.sin(i.yaw), m = l.meta;
     const g = l.data.meshes[0]!, whole = grey && g.submeshes.length > 3 && !l.data.textures.length, inst = r.addStatic(l.mesh, { matrix: place(i.x, y, i.z, i.yaw, s), castShadow: !whole }), both = [inst];
-    // 手机：一栋楼十几二十种料，影子里分不出来，合成一次画（只进影子、不进画面）；原件不投影
-    if (whole) { let q = shades.get(i.id); if (!q) shades.set(i.id, q = r.createMesh({ ...g, name: `shade-${i.id}`, submeshes: [{ material: 0, start: 0, count: g.indices.length }] }, [grey])); const one = r.addStatic(q, { matrix: place(i.x, y, i.z, i.yaw, s) }); one.views = 0xfe; both.push(one); }
+    // 手机：一栋楼十几到三四十种料，一种画一次。另备两份合并的：一份只投影（一次画完），一份带颜色，离远了画面换成它（贴图、凹凸本来就看不清了）
+    if (whole) { let q = plains.get(i.id); if (!q) plains.set(i.id, q = [r.createMesh({ ...g, name: `shade-${i.id}`, submeshes: [{ material: 0, start: 0, count: g.indices.length }] }, [grey]), pal.far(l.data, `far-${i.id}`)]); const matrix = place(i.x, y, i.z, i.yaw, s), plain = r.addStatic(q[1], { matrix, castShadow: false }), shade = r.addStatic(q[0], { matrix }); plain.views = 0; shade.views = 0xfe; both.push(plain, shade); pairs.push({ inst, plain, x: i.x, z: i.z, r: Math.hypot(m.max[0] - m.min[0], m.max[2] - m.min[2]) * 0.5 * s, far: false }); }
     const big = Math.hypot(m.max[0] - m.min[0], m.max[1] - m.min[1], m.max[2] - m.min[2]) * s, tall = m.max[1] * s, few = SMALL.test(i.id), size = few ? tall : Math.max(tall, m.tris > 6000 ? 9 : 0);
     // 外圈的归 near 管，其余的手机上归 small 管，不两边一起管。大件只收影子：有合成影子的收合成的那件，别把原件的影子又打开
     if (few || outland(i.x, i.z)) { for (const q of size >= 9 ? [both.at(-1)!] : both) near.add(q, i.x, i.z, size); }
@@ -72,5 +73,7 @@ export async function buildPark(r: Renderer, models: Models, world: World, near:
     rect(px - 13, px + 13, pz - 13, pz + 13, (x, z) => { const u = (x - px) * Math.cos(yaw) - (z - pz) * Math.sin(yaw), v = (x - px) * Math.sin(yaw) + (z - pz) * Math.cos(yaw); const d = Math.max(Math.abs(u) - 12.08, Math.abs(v) - 3.06); return d < 0.5 ? y - 0.55 * Math.max(0, d / 0.5) : null; }); // 边上半米当缓坡：脚先抬起来，身子不插进台沿
   }
   let turn = 0;
-  return { world, lamps, missing: [...missing], items, cull(eye) { if (small.length && turn++ % 10 === 0) for (const q of small) { const on = Math.hypot(q.x - eye[0]!, q.z - eye[2]!) < q.far; if (q.inst.visible !== on) q.inst.visible = on; } } };
+  return { world, lamps, missing: [...missing], items, cull(eye) {
+    for (let k = turn % 6; k < pairs.length; k += 6) { const q = pairs[k]!, far = Math.hypot(q.x - eye[0]!, q.z - eye[2]!, eye[1]!) - q.r > (q.far ? 74 : 80); if (far !== q.far) { q.far = far; q.inst.views = far ? 0 : 0xff; q.plain.views = far ? 0xff : 0; } }
+    if (small.length && turn++ % 10 === 0) for (const q of small) { const on = Math.hypot(q.x - eye[0]!, q.z - eye[2]!) < q.far; if (q.inst.visible !== on) q.inst.visible = on; } } };
 }

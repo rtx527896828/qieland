@@ -8,7 +8,9 @@ export function applyLook(r: Renderer, phone = false): void {
   r.env.diffuse = 0.55;
   Object.assign(r.shadow, { resolution: 2048, cascades: 4, cascadeLambda: 0.82, maxDistance: 420, casterHeight: 70, backExtend: 140, softRadius: 1.8, refresh: [1, 1, 2, 4], minCasterTexels: 2 });
   // 手机：影子只画到一百四十米、三张轮着重画，不让某一帧突然多画一大堆
-  if (phone) Object.assign(r.shadow, { cascades: 3, maxDistance: 140, refresh: [1, 2, 4], minCasterTexels: 8 });
+  if (phone) Object.assign(r.shadow, { cascades: 3, maxDistance: 140, refresh: [1, 2, 4], minCasterTexels: 8, softTaps: 4 });
+  // 手机的 3D 分辨率低，城堡的窗格、塔檐不到一个像素宽：裁剪收得紧，叠好的细线每帧又被裁掉，站着看也闪。放宽，新的一帧少占一点
+  if (phone) Object.assign(r.taa, { clip: 3, blend: 0.06 });
   r.bloom.strength = 0.35;
   r.bloom.threshold = 1.4;
 }

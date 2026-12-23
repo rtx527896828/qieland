@@ -3,7 +3,7 @@
 //   const mesh = pal.mesh(data, moving);      // 网格的材质只有名字，这里按名字配上；moving = 会动的（贴图跟着模型走），不动的用世界坐标铺（大墙面不重复）
 //   pal.night(k);                             // 0 白天 … 1 夜里：窗子、灯泡亮起来
 import { srgbToLinear, type Material, type Mesh, type Renderer, type Texture } from '@dream/engine';
-import type { ModelData, Vec3 } from '@dream/format';
+import type { MeshData, ModelData, SubMesh, Vec3 } from '@dream/format';
 import table from '../../../assets/palette.json';
 
 export interface Entry {
@@ -35,6 +35,8 @@ export interface TileSet { c: Texture; n: Texture; o: Texture }
 export interface Palette {
   get(name: string, moving?: boolean): Material;
   mesh(model: ModelData, moving?: boolean, index?: number): Mesh;
+  /** 远看的那份：不发光、不是金属的料合成一次画，颜色写进顶点；发光的窗、灯和金属照旧各画各的。只给不带贴图的件用 */
+  far(model: ModelData, name: string): Mesh;
   tile(name: string): TileSet;
   night(k: number): void;
 }
@@ -52,7 +54,7 @@ export async function createPalette(r: Renderer, base: string): Promise<Palette>
     tiles[n] = { c, n: nn, o };
   }));
   const made = new Map<string, Material>();
-  let dark = 0;
+  let dark = 0, dull: Material | null = null;
   const glow = (e: Entry): Vec3 => {
     const k = (e.emit ?? 0) * Math.max(dark, e.day ?? 0);
     const c = hex(e.emitColor ?? e.color);
@@ -83,6 +85,21 @@ export async function createPalette(r: Renderer, base: string): Promise<Palette>
     get,
     tile: (n) => tiles[n]!,
     mesh: (model, moving = false, index = 0) => r.createMesh(model.meshes[index]!, model.materials.map((m) => get(m.name, moving || model.skeleton !== undefined))),
+    far(model, name) {
+      const g = model.meshes[0]!, plain: SubMesh[] = [], own: SubMesh[] = [];
+      for (const s of g.submeshes) { const e = TABLE[model.materials[s.material]!.name]; (!e || e.emit || e.metal ? own : plain).push(s); }
+      // 两种料共用的顶点要拆开，各带各的颜色
+      const src: number[] = [], tint: Vec3[] = [], idx = new Uint32Array(g.indices.length), subs: SubMesh[] = [], mats: Material[] = [];
+      let at = 0;
+      const take = (s: SubMesh, c: Vec3): void => { const seen = new Map<number, number>(); for (let i = s.start; i < s.start + s.count; i++) { const v = g.indices[i]!; let q = seen.get(v); if (q === undefined) { seen.set(v, q = src.length); src.push(v); tint.push(c); } idx[at++] = q; } };
+      for (const s of plain) { const c = hex(TABLE[model.materials[s.material]!.name]!.color); take(s, [c[0] * GAIN, c[1] * GAIN, c[2] * GAIN]); }
+      if (at) { subs.push({ start: 0, count: at, material: 0 }); mats.push(dull ??= r.createMaterial({ name: 'far', kind: 'pbr', baseColor: [1, 1, 1, 1], roughness: 0.8, outline: false })); }
+      for (const s of own) { const start = at; take(s, [1, 1, 1]); subs.push({ start, count: s.count, material: mats.length }); mats.push(get(model.materials[s.material]!.name)); }
+      const pick = (a: Float32Array, n: number): Float32Array => { const o = new Float32Array(src.length * n); src.forEach((v, i) => { for (let k = 0; k < n; k++) o[i * n + k] = a[v * n + k]!; }); return o; };
+      const colors = g.colors ? pick(g.colors, 4) : new Float32Array(src.length * 4).fill(1); tint.forEach((c, i) => { for (let k = 0; k < 3; k++) colors[i * 4 + k] = colors[i * 4 + k]! * c[k]!; });
+      const out: MeshData = { name, positions: pick(g.positions, 3), normals: pick(g.normals, 3), colors, indices: idx, submeshes: subs, bounds: g.bounds, ...(g.uvs && { uvs: pick(g.uvs, 2) }), ...(g.ao && { ao: pick(g.ao, 1) }) };
+      return r.createMesh(out, mats);
+    },
     night(k) {
       dark = k;
       for (const [key, m] of made) {
