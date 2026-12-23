@@ -118,6 +118,12 @@ importers:
 
   engine/packages/ui: {}
 
+  engine/packages/volume:
+    dependencies:
+      '@dream/format':
+        specifier: workspace:*
+        version: link:../format
+
   engine/tools/assets:
     dependencies:
       '@dream/anim':

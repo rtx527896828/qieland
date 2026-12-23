@@ -12,7 +12,7 @@ addEventListener('unhandledrejection', (e) => fail(String((e.reason as Error)?.s
 const canvas = document.getElementById('c') as HTMLCanvasElement;
 try {
   // 桌面也开动态分辨率：显卡跟不上六十帧就降一点 3D 的分辨率，界面不受影响
-  const quality = createQuality(window, q, { profiles: { high: shot ? {} : { dynamic: true, scenePixelBudget: 4.2e6 }, low: { scenePixelBudget: 0.45e6 } }, governor: { minScale: 0.6, ...(matchMedia('(pointer: coarse)').matches ? { slow: 1.1 } : {}) } });
+  const quality = createQuality(window, q, { profiles: { high: shot ? {} : { dynamic: true, scenePixelBudget: 4.2e6 }, low: { scenePixelBudget: 0.45e6, taa: 1.4 } }, governor: { minScale: 0.6, ...(matchMedia('(pointer: coarse)').matches ? { slow: 1.1 } : {}) } });
   if (q.get('perf') === '1') Object.assign(quality.options, { passTiming: true }); // 量性能用：按遍记显卡时间
   const input = createInput(canvas), ui = createUi(document.getElementById('ui')!, input, quality);
   if (!navigator.gpu) throw new Error('这个浏览器还不支持 WebGPU，请换新版的 Chrome、Edge 或 Safari');
