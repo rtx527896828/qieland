@@ -1,4 +1,4 @@
-// 接上安卓手机量性能：先 pnpm build，手机开 USB 调试，再 node tools/shots/phone.mjs ['hour=15']。
+// 接上安卓手机量性能：先 pnpm build，手机开 USB 调试，再 node tools/shots/phone.mjs ['hour=15'] [--isles]。--isles = 量外圈四块地和那儿的五个项目，不加 = 量主岛。
 // 在手机的 Chrome 里开自己的一个标签页，沿固定路线跑一圈、坐几个项目，报帧率、帧间隔（中位/95%/最长）、处理器和显卡时间；用完关掉。手机发烫时会偏慢，凉一凉再量。
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -27,17 +27,17 @@ async function phone(query, { wait = 60000, dist = true } = {}) {
   } catch (e) { await close(); throw e; }
 }
 
-const p = await phone(process.argv[2] ?? 'hour=15');
+const args = process.argv.slice(2), isles = args.includes('--isles'), p = await phone(args.find((a) => !a.startsWith('--')) ?? 'hour=15');
 try {
   await new Promise((r) => setTimeout(r, 1500));
   const r = await p.ev(`(async()=>{const g=window.__game,out=[];const I={mx:0,mz:0,run:false,jump:false,act:false,view:false,hold:false,up:false,lookX:0,lookY:0,zoom:0,px:0,py:0,click:false,touch:false};
    const f=g.frame.bind(g);let cpu=[];g.frame=(d)=>{const a=performance.now();f(d);cpu.push(performance.now()-a);};const raf=()=>new Promise(requestAnimationFrame);
    const rep=(n,iv)=>{const s=[...iv].sort((a,b)=>a-b),c=[...cpu].sort((a,b)=>a-b),q=(a,k)=>a[Math.min(a.length-1,Math.floor(a.length*k))].toFixed(1);out.push(n+' '+(iv.length*1000/iv.reduce((a,b)=>a+b,0)).toFixed(0)+'帧 间隔'+q(s,.5)+'/'+q(s,.95)+'/最长'+q(s,1)+' 超33的'+s.filter(v=>v>33).length+' 处理器'+q(c,.5)+'/'+q(c,.95)+' 显卡'+g.r.stats.gpuMs.toFixed(1)+' 画'+g.r.stats.drawCalls+'次 '+(g.r.stats.triangles/1000|0)+'k三角');};
-   const legs=[['大街',0,172,0,100],['广场到桥',0,100,0,34],['上城堡坡',0,34,0,-30],['收成林',-70,60,-110,52],['甜品园',50,88,90,96],['栈桥',180,52,226,52]];
+   const legs=${isles}?[['椒火岛',-190,88,-224,104],['蒲公英崖',-140,140,-160,146],['糖霜赛道',150,118,160,140],['月光湾',0,-160,-10,-200]]:[['大街',0,172,0,100],['广场到桥',0,100,0,34],['上城堡坡',0,34,0,-30],['收成林',-70,60,-110,52],['甜品园',50,88,90,96],['栈桥',180,52,226,52]];
    for(const [n,x,z,tx,tz] of legs){if(Math.hypot(g.player.p[0]-x,g.player.p[2]-z)>8){g.player.teleport(x,z,Math.atan2(tx-x,tz-z));for(let i=0;i<70;i++)await raf();}
      const iv=[];cpu=[];let l=performance.now();const t0=l;while(performance.now()-t0<9000){const p=g.player.p;if(Math.hypot(tx-p[0],tz-p[2])<2)break;g.player.camYaw=Math.atan2(tx-p[0],tz-p[2])+Math.PI;window.__input={...I,mz:1,run:true};await raf();const k=performance.now();iv.push(k-l);l=k;}rep(n,iv);}
    window.__input={...I};
-   for(const id of ['coaster','ferris','carousel','bumper']){g.board(id);for(let i=0;i<60;i++)await raf();const iv=[];cpu=[];let l=performance.now();const t0=l;while(performance.now()-t0<4500){window.__input={...I,mz:1};await raf();const k=performance.now();iv.push(k-l);l=k;}rep('坐 '+id+(g.riding?'':'(没坐上)'),iv);g.leave();}
+   for(const id of ${isles}?['flume','kart','glide','manor','comet']:['coaster','ferris','carousel','bumper']){g.board(id);for(let i=0;i<60;i++)await raf();const iv=[];cpu=[];let l=performance.now();const t0=l;while(performance.now()-t0<4500){window.__input={...I,mz:1};await raf();const k=performance.now();iv.push(k-l);l=k;}rep('坐 '+id+(g.riding?'':'(没坐上)'),iv);g.leave();}
    window.__input=null;return out.join('\\n');})()`);
   console.log('加载', p.load); console.log(r); console.log(p.logs.slice(0, 5).join('\n'));
 } finally { await p.close(); } process.exit(0);

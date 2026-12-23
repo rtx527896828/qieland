@@ -1,14 +1,15 @@
 // 地面有多高、地上铺着什么。先按公式算成 1 米一格的表，之后都查表（草、树、走路每帧问很多次）。
 import { COASTER } from './coaster';
 import { BRIDGES, CASTLE, FLAT, HUB, LAKE, MOUNT, RIDES, RIVER, BOOTHS, pathGap, railGap } from './layout';
+import { VOLCANO, islesHeight, kartGap, shore } from './isles';
 import { clamp, fbm, mix, noise, ss, toLine } from './math';
 
-export const X0 = -260, Z0 = -210, NX = 540, NZ = 430; // 格点数 = NX + 1、NZ + 1，1 米一格
+export const X0 = -354, Z0 = -276, NX = 660, NZ = 500; // 格点数 = NX + 1、NZ + 1，1 米一格
 /** 离海岸多远：岛上为正 */
 export function coast(x: number, z: number): number {
   const dx = x / 214, dz = (z - 10) / 181, a = Math.atan2(dz, dx);
   const k = 1 + 0.028 * Math.sin(3 * a + 1) + 0.022 * Math.sin(5 * a + 2.1) + 0.012 * Math.sin(9 * a + 0.4) + 0.012 * noise(x / 19, z / 19);
-  return (k - Math.hypot(dx, dz)) * 190;
+  return shore((k - Math.hypot(dx, dz)) * 190, x, z);
 }
 /** 离湖岸、河岸多远：水里为正 */
 export function inland(x: number, z: number): number {
@@ -17,7 +18,7 @@ export function inland(x: number, z: number): number {
   return Math.max(lake, 4.6 + wob * 0.6 - toLine(x, z, RIVER).d);
 }
 const flats = [
-  { x: 0, z: 160, r: 30 }, { x: HUB.x, z: HUB.z, r: 30 }, ...Object.values(RIDES).filter((r) => r.id !== 'rides/ferris_frame').map((r) => ({ x: r.x, z: r.z, r: 17 })), ...Object.values(BOOTHS).map((b) => ({ x: b.x, z: b.z, r: 7 })),
+  { x: 0, z: 160, r: 30 }, { x: HUB.x, z: HUB.z, r: 30 }, ...Object.values(RIDES).filter((r) => !/ferris_frame|dandelion|kart/.test(r.id)).map((r) => ({ x: r.x, z: r.z, r: 17 })), ...Object.values(BOOTHS).map((b) => ({ x: b.x, z: b.z, r: 7 })),
   { x: -128, z: 66, r: 8 }, { x: -100, z: 24, r: 11 }, { x: 52, z: 66, r: 8 },
 ];
 /** 离城堡台地的边多远 */
@@ -39,6 +40,7 @@ export function rawHeight(x: number, z: number): number {
       const ridge = 1 - Math.abs(noise(x / 13, z / 13)), k = Math.pow(1 - ss(0.05, 1.08, m), 1.25);
       h += k * (24 + 13 * ridge + 3 * noise(x / 4, z / 4)) * ss(-0.5, 5, pathGap(x, z)) * ss(2.2, 15, railGap(x, z));
     }
+    h = islesHeight(h, x, z, c);
   }
   // 湖和河：岸边一条缓坡下去
   const w = inland(x, z);
@@ -85,6 +87,9 @@ export function cover(x: number, z: number, y: number, slope: number, out: Float
   put(1, 0.6 * ss(0.8, 0.68, slope) * ss(1.05, 1.3, m)); // 水晶山自己是岩石，不露土
   put(2, ss(15, 9, c + n * 2) * ss(4, 2.6, y));
   put(2, ss(-2.6, -0.8, w + n * 0.8) * ss(2.2, 1.4, y));
+  // 椒火山：红土坡，夹着一道道岩石；糖霜赛道：巧克力色的土
+  if (x < -190) { const v = Math.hypot(x - VOLCANO.x, z - VOLCANO.z) + n * 1.5; put(1, ss(VOLCANO.r + 1, VOLCANO.r - 3, v)); put(0, 0.55 * ss(VOLCANO.r - 13, VOLCANO.r - 5, v) * ss(0.05, 0.4, fbm(x / 7, z / 7) + n * 0.1) * ss(VOLCANO.r + 1, VOLCANO.r - 2, v)); put(3, ss(12, 10, v)); }
+  put(1, ss(0.1, -0.1, kartGap(x, z)));
   const rail = railGap(x, z);
   put(6, ss(1.9, 1.5, rail + n * 0.15));
   for (const pave of [2, 1, 0] as const) put(pave === 2 ? 6 : 4 + pave, ss(0.12, -0.12, Math.min(pathGap(x, z, pave), yards(x, z, pave))));
@@ -104,8 +109,8 @@ export function cover(x: number, z: number, y: number, slope: number, out: Float
 export function yards(x: number, z: number, pave?: 0 | 1 | 2): number {
   const box = (cx: number, cz: number, hw: number, hd: number): number => Math.max(Math.abs(x - cx) - hw, Math.abs(z - cz) - hd), disc = (cx: number, cz: number, r: number): number => Math.hypot(x - cx, z - cz) - r;
   let d = 60;
-  if (pave !== 1 && pave !== 2) d = Math.min(d, disc(HUB.x, HUB.z, HUB.r), box(0, 169, 26, 10), box(0, -56, 22, 6.5), disc(58, 110, 14), disc(104, 121.5, 14), box(150, 28, 15, 14), box(98, 52, 18, 15), box(0, 118, 9, 32));
-  if (pave !== 0 && pave !== 2) d = Math.min(d, box(78, -34, 16, 9));
-  if (pave !== 0 && pave !== 1) d = Math.min(d, disc(-74, 104, 12), disc(-112, -72, 13), box(-100, 36, 12, 8), disc(-128, 62, 8));
+  if (pave !== 1 && pave !== 2) d = Math.min(d, disc(HUB.x, HUB.z, HUB.r), box(0, 169, 26, 10), box(0, -56, 22, 6.5), disc(58, 110, 14), disc(104, 121.5, 14), box(150, 28, 15, 14), box(98, 52, 18, 15), box(0, 118, 9, 32), box(159, 134, 5.6, 14));
+  if (pave !== 0 && pave !== 2) d = Math.min(d, box(78, -34, 16, 9), disc(2, -182, 13), disc(-37, -191, 7), disc(49, -201, 8));
+  if (pave !== 0 && pave !== 1) d = Math.min(d, disc(-74, 104, 12), disc(-112, -72, 13), box(-100, 36, 12, 8), disc(-128, 62, 8), box(-230, 102, 12, 5), disc(-172, 152, 10));
   return d;
 }

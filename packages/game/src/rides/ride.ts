@@ -5,11 +5,13 @@ import type { Camera, View } from '../camera';
 import type { Crowd } from '../crowd';
 import type { Hud } from '../hud';
 import type { Loaded, Models } from '../models';
+import type { Palette } from '../palette';
 import type { Controls, Player } from '../player';
 import { mul, pose, shift, type M4 } from '../puppet';
 import type { Sound } from '../sound';
+import type { Near } from '../world/near';
 
-export interface Ctx { r: Renderer; models: Models; world: World; player: Player; cam: Camera; hud: Hud; sound: Sound; crowd: Crowd; now(): number; dark(): number }
+export interface Ctx { r: Renderer; pal: Palette; models: Models; world: World; player: Player; cam: Camera; hud: Hud; sound: Sound; crowd: Crowd; near: Near; now(): number; dark(): number }
 export type Medal = 0 | 1 | 2 | 3;
 export interface Ride {
   readonly id: string; readonly name: string;
@@ -19,6 +21,8 @@ export interface Ride {
   readonly help: string;
   /** 下来站的地方 */
   readonly exit: { x: number; z: number; yaw: number };
+  /** 布景要现读的项目：先读好（自动玩家用；人玩时进门那几秒自己等） */
+  warm?(): Promise<unknown>;
   tick(dt: number): void;
   enter(gate: number): void;
   /** 半路下来（或结束后）：场上的部分回到没人玩的样子 */

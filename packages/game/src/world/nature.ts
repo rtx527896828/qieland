@@ -2,7 +2,8 @@
 import type { Instance, InstanceOptions, Material, Mesh, Renderer, Texture } from '@dream/engine';
 import { MEADOW, createGrass, createTrees, spotHash, type FarBake, type GrassKind, type TreeSpecies, type TreeSpot } from '@dream/nature';
 import { readModel } from '../pack';
-import { BOOTHS, CASTLE, COASTER, HUB, ITEMS, MOUNT, RIDES, coast, fbm, inland, pathGap, railGap, rng, ss, type Ground } from '@qie/park';
+import { isleTrees } from './isletrees';
+import { BOOTHS, CASTLE, COASTER, HUB, ITEMS, MOUNT, RIDES, coast, fbm, inland, isleGap, pathGap, railGap, rng, ss, yards, type Ground } from '@qie/park';
 
 type Kind = 'broadleaf' | 'elm' | 'pine' | 'peach' | 'maple' | 'willow';
 export interface Trunk { x: number; z: number; r: number }
@@ -38,7 +39,7 @@ export function plantSpots(ground: Ground): TreeSpot<Kind>[] {
     const x = gx + (rnd() - 0.5) * 4.4, z = gz + (rnd() - 0.5) * 4.4, roll = rnd(), k = rnd(), pick = rnd();
     const c = coast(x, z);
     if (c < 17 || inland(x, z) > -3.5) continue;
-    const gap = pathGap(x, z);
+    const gap = Math.min(pathGap(x, z), isleGap(x, z));
     if (gap < 3 || railGap(x, z) < 5.4 || keep.some(([a, b, q]) => Math.hypot(x - a, z - b) < q)) continue;
     const y = ground.at(x, z);
     if (y < 1.7 || ground.normal(x, z)[1] < 0.86 || Math.hypot((x - MOUNT.x) / 45, (z - MOUNT.z) / 39) < 1) continue;
@@ -57,6 +58,7 @@ export function plantSpots(ground: Ground): TreeSpot<Kind>[] {
     if (Math.abs(x) < 30 && z > 80 && pick < 0.3) kind = 'peach';
     out.push({ x, y: y - 0.05, z, k: (kind === 'peach' ? 0.1 : 0.05) + k * 0.55, kind });
   }
+  out.push(...isleTrees(ground, [-212, 217, -162, 202], keep));
   // 行道树：桥头两边、大街后排
   for (const s of [-1, 1]) for (let i = 0; i < 5; i++) out.push({ x: s * (9.5 + (i % 2) * 0.6), y: ground.at(s * 9.5, -20 - i * 7) - 0.05, z: -20 - i * 7, k: 0.2, kind: 'peach' });
   return out;
@@ -85,10 +87,10 @@ export async function createNature(r: Renderer, base: string, ground: Ground, ba
       { ...lawn, name: 'lawn', texture: tuft, top: 0.27, h: [0.12, 0.2], w: [0.4, 0.7], tint: [0.3, 0.37, 0.14], blade: { root: [0.04, 0.068, 0.013], tip: [0.145, 0.215, 0.042], h: [0.07, 0.16], dead: 0.02 } },
       { ...lawn, name: 'wild', texture: tuft, top: 0.27, h: [0.26, 0.46], w: [0.6, 1], tint: [0.3, 0.36, 0.14], blade: { root: [0.036, 0.06, 0.013], tip: [0.15, 0.21, 0.045], h: [0.14, 0.38], dead: 0.05 } },
       { name: 'flower', texture: flower, top: 0.3, h: [0.34, 0.55], w: [0, 0], tint: [0.72, 0.74, 0.58], full: true, aspect: 2.37, turf: 0, under: 0 },
-    ] as GrassKind[]).map(({ blade, under, ...k }): GrassKind => (phone ? k : { ...k, ...(blade && { blade }), ...(under !== undefined && { under }) })),
+    ] as GrassKind[]).map(({ blade, under, ...k }): GrassKind => (phone ? { ...k, tint: k.name === 'flower' ? k.tint : [k.tint[0] * 1.3, k.tint[1] * 1.3, k.tint[2] * 1.3] } : { ...k, ...(blade && { blade }), ...(under !== undefined && { under }) })),
     height: ground.at,
     at: remember((x, z) => {
-      const y = ground.at(x, z), gap = pathGap(x, z);
+      const y = ground.at(x, z), gap = Math.min(pathGap(x, z), isleGap(x, z), yards(x, z) + 0.2);
       if (gap < 0.5 || y < 1.9 || coast(x, z) < 15 || inland(x, z) > -2.4 || railGap(x, z) < 2.1 || ground.normal(x, z)[1] < 0.8) return { kind: -1, dense: 0 };
       if (Math.hypot((x - MOUNT.x) / 42, (z - MOUNT.z) / 36) < 1.08 || bare.some(([a, b, q]) => Math.hypot(x - a, z - b) < q)) return { kind: -1, dense: 0 };
       const wild = ss(5, 14, gap), f = fbm(x / 9 + 31, z / 9);
@@ -102,7 +104,7 @@ export async function createNature(r: Renderer, base: string, ground: Ground, ba
 }
 /** 草一米一问，几圈草、来回走都问同样的地方：问过的记下来（一格一个字节） */
 const remember = (at: (x: number, z: number) => { kind: number; dense: number }): typeof at => {
-  const X0 = -260, Z0 = -260, N = 520, seen = new Uint8Array(N * N), known: { kind: number; dense: number }[] = [];
+  const X0 = -360, Z0 = -320, N = 700, seen = new Uint8Array(N * N), known: { kind: number; dense: number }[] = [];
   return (x, z) => {
     const i = x - X0, j = z - Z0;
     if (!Number.isInteger(i) || !Number.isInteger(j) || i < 0 || j < 0 || i >= N || j >= N) return at(x, z);

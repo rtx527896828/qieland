@@ -2,7 +2,7 @@
 import type { Renderer } from '@dream/engine';
 import { clamp, cross, dot, lerp3, sub, unit, type V3 } from '@qie/park';
 
-export interface View { eye: V3; look: V3; /** 竖直视角（度） */ fov: number; up?: V3; /** 跟多紧：每秒的收敛速度，缺省 10；0 = 直接到位 */ stiff?: number; near?: number }
+export interface View { eye: V3; look: V3; /** 竖直视角（度） */ fov: number; up?: V3; /** 跟多紧：每秒的收敛速度，缺省 10；0 = 直接到位 */ stiff?: number; near?: number; /** 看多远；室内给小一点，外面的整座园子就不画了 */ far?: number }
 export class Camera {
   eye: V3 = [0, 3, 180]; look: V3 = [0, 2, 170]; up: V3 = [0, 1, 0]; fov = 55;
   private from: { eye: V3; look: V3; fov: number } | null = null; private blend = 1; private span = 1;
@@ -40,7 +40,7 @@ export class Camera {
     c.target = look; c.distance = l; c.pitch = Math.asin(clamp(d[1] / l, -0.9999, 0.9999)); c.yaw = Math.atan2(d[0], d[2]); // 竖着拿手机时左右太窄：把视角放宽，横着能看到的不少于方画面的八成半
     const cv = this.canvas, asp = cv.width / Math.max(1, cv.height), half = Math.tan((fov * Math.PI) / 360);
     c.fov = 2 * Math.atan(asp < 0.85 ? half * Math.min(1.75, 0.85 / asp) : half);
-    c.near = v.near ?? 0.12; c.far = 2400;
+    c.near = v.near ?? 0.12; c.far = v.far ?? 2400;
     c.position.set(eye);
   }
   get forward(): V3 { return unit(sub(this.look, this.eye)); }

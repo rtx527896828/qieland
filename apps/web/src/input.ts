@@ -17,6 +17,12 @@ export function createInput(el: HTMLElement): Input {
     const d = drags.get(e.pointerId);
     if (!d) return;
     const dx = e.clientX - d.x, dy = e.clientY - d.y, k = touch ? 0.0062 : 0.0042;
+    // 两根手指：张开拉近、合拢拉远，不转镜头
+    if (touch && drags.size === 2) {
+      const o = [...drags.values()].find((q) => q !== d)!, was = Math.hypot(d.x - o.x, d.y - o.y), now = Math.hypot(e.clientX - o.x, e.clientY - o.y);
+      if (was > 20 && now > 20) zoom -= Math.log(now / was) * 6;
+      d.x = e.clientX; d.y = e.clientY; d.moved += 9; return;
+    }
     d.x = e.clientX; d.y = e.clientY; d.moved += Math.abs(dx) + Math.abs(dy); lx += dx * k; ly += dy * k * 0.8;
   });
   const end = (e: PointerEvent): void => { const d = drags.get(e.pointerId); if (d && d.moved < 8) click = true; drags.delete(e.pointerId); held.delete('mouse'); up = true; };

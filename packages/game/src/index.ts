@@ -16,7 +16,12 @@ import { claw, ringToss, whack } from './rides/booths';
 import { bumper } from './rides/bumper';
 import { carousel } from './rides/carousel';
 import { coaster } from './rides/coaster';
+import { comet } from './rides/comet';
 import { ferris } from './rides/ferris';
+import { flume } from './rides/flume';
+import { glide } from './rides/glide';
+import { kart } from './rides/kart';
+import { manor } from './rides/manor';
 import type { Ctx, Ride } from './rides/ride';
 import { ship } from './rides/ship';
 import { teacups } from './rides/teacups';
@@ -26,7 +31,9 @@ import { createSound, type Sound } from './sound';
 import { train } from './train';
 import { buildPark, type Built } from './world/build';
 import { createCurbs } from './world/curbs';
+import { indoor } from './world/indoor';
 import { createNature, trunks } from './world/nature';
+import { createNear } from './world/near';
 import { createSkyBaker } from './world/skybake';
 import { createTerrain, createWater, loadGround } from './world/terrain';
 import { createCoasterTrack, createRailway } from './world/tracks';
@@ -48,7 +55,8 @@ export async function createGame(canvas: HTMLCanvasElement, o: GameOptions): Pro
   createCurbs(r, pal, ground);
   mark('terrain');
   stage('盖房子', 0.4);
-  const built = await buildPark(r, models, world, o.phone);
+  const small = createNear(o.phone ? 0.6 : 1);
+  const built = await buildPark(r, models, world, small, o.phone);
   for (const q of createCoasterTrack(r, pal, ground, o.phone).posts) world.add({ x: q.x, z: q.z, r: 0.45, y0: -2, y1: q.y, cam: false });
   const rails = createRailway(r, pal, ground, o.phone);
   // 铁路过河的木架桥：走得上去，桥下的水边穿不过去
@@ -85,8 +93,8 @@ export async function createGame(canvas: HTMLCanvasElement, o: GameOptions): Pro
   const hud: Hud = { ...o.hud, photo: (_u, caption) => void shots.push(caption), result: (q) => {
     const old = save.medals[q.ride] ?? 0; if (q.medal > old) save.medals[q.ride] = q.medal; store(save); if (q.medal) sound.fanfare(q.medal); player.busy = q.medal ? 'cheer' : null; o.hud.result(q);
   } };
-  const x: Ctx = { r, models, world, player, cam, hud, sound, crowd, now: () => time, dark: () => 1 - sky.day };
-  const need: [string, (c: Ctx) => Promise<Ride>][] = [['rides/coaster_lead', coaster], ['rides/ferris_wheel', ferris], ['rides/carousel_rotor', carousel], ['rides/teacups_table', teacups], ['rides/bumper_corn', bumper], ['rides/pod_ring', beanstalk], ['rides/ship_hull', ship], ['rides/train_coach', (c) => train(c, rails)], ['street/booth_ring', ringToss], ['street/whack_radish', whack], ['street/claw_head', (c) => claw(c, save)]];
+  const x: Ctx = { r, pal, models, world, player, cam, hud, sound, crowd, near: small, now: () => time, dark: () => 1 - sky.day };
+  const need: [string, (c: Ctx) => Promise<Ride>][] = [['rides/coaster_lead', coaster], ['rides/ferris_wheel', ferris], ['rides/carousel_rotor', carousel], ['rides/teacups_table', teacups], ['rides/bumper_corn', bumper], ['rides/pod_ring', beanstalk], ['rides/ship_hull', ship], ['rides/flume_boat', flume], ['rides/kart_a', kart], ['rides/glider', glide], ['rides/manor_cart', manor], ['rides/pea_rocket', comet], ['rides/train_coach', (c) => train(c, rails)], ['street/booth_ring', ringToss], ['street/whack_radish', whack], ['street/claw_head', (c) => claw(c, save)]];
   const rides = await Promise.all(need.filter(([id]) => models.has(id)).map(([, f]) => f(x)));
   await crowd.fill(o.guests ?? (o.phone ? 26 : 64));
   const show = await createShow(x, built.items), gold = await hideGold(x, save);
@@ -103,7 +111,7 @@ export async function createGame(canvas: HTMLCanvasElement, o: GameOptions): Pro
     who = k; save.who = k; player.puppet = kin[k]; fit(false); player.busy = 'cheer'; setTimeout(() => { if (player.busy === 'cheer') player.busy = null; }, 1200); sound.squeak(); await wear(save.hat);
   };
   if (save.hat && models.has(`hats/${save.hat}`)) await wear(save.hat);
-  const ZONES: [string, string, number, number, number][] = [['茄子大街', '往前走就是城堡', 0, 120, 26], ['喷泉广场', '每条路都通向一个地标', 0, 52, 26], ['茄子城堡', '', 0, -66, 30], ['水晶矿山', '过山车从山里穿过去', 92, -44, 40], ['海风码头', '摩天轮在栈桥尽头', 216, 50, 34], ['甜品园', '', 82, 108, 36], ['收成林', '风车和谷仓', -116, 46, 34], ['魔豆山坡', '', -108, -64, 28], ['海盗湾', '', -74, 100, 20], ['欢迎来到茄子乐园', '穿过大门，沿着大街往前走', 0, 172, 24]];
+  const ZONES: [string, string, number, number, number][] = [['茄子大街', '往前走就是城堡', 0, 120, 26], ['喷泉广场', '每条路都通向一个地标', 0, 52, 26], ['茄子城堡', '', 0, -66, 30], ['水晶矿山', '过山车从山里穿过去', 92, -44, 40], ['海风码头', '摩天轮在栈桥尽头', 216, 50, 34], ['甜品园', '', 82, 108, 36], ['收成林', '风车和谷仓', -116, 46, 34], ['魔豆山坡', '', -108, -64, 28], ['椒火岛', '火山里漂出来的船', -224, 84, 40], ['糖霜赛道', '蛋糕底下跑两圈', 172, 134, 26], ['蒲公英崖', '塔顶上能看见整座岛', -166, 146, 24], ['月光湾', '老宅里有动静，天文台要发射', 4, -188, 30], ['海盗湾', '', -74, 100, 20], ['欢迎来到茄子乐园', '穿过大门，沿着大街往前走', 0, 172, 24]];
   const enter = (q: Ride, g = 0): void => { riding = q; near = null; hud.prompt(null); hud.riding(q.help, q.views); fit(true); cam.cut(1.2); calm = 0.4; q.enter(g); player.dizzy = 0; };
   const quit = (): void => { if (!riding) return; riding.stop(); const e = riding.exit; riding = null; fit(false); hud.riding(null); hud.meter(null); hud.score(null); hud.frame(false); cam.cut(1.2); calm = 0.8; const d = player.dizzy; player.teleport(e.x, e.z, e.yaw); player.dizzy = d; };
   const game: Game = {
@@ -113,7 +121,7 @@ export async function createGame(canvas: HTMLCanvasElement, o: GameOptions): Pro
     leave: quit,
     frame(dt) {
       time += dt; calm -= dt;
-      if (game.flow) { hourAt = (hourAt + dt / 75) % 24; if (hourAt > 23.2 || hourAt < 6.6) hourAt = 7; if (Math.abs(hourAt - sky.hour) > 0.12) setHour(hourAt); }
+      if (game.flow) { hourAt = (hourAt + dt / 75) % 24; if (hourAt > 23.2 || hourAt < 6.6) hourAt = 7; if (!indoor.on && Math.abs(hourAt - sky.hour) > 0.12) setHour(hourAt); }
       const c = game.fixed ? idle() : o.input();
       if (calm > 0) { c.act = c.jump = c.click = false; if (riding) c.hold = false; }
       for (const q of rides) q.tick(dt);
@@ -133,12 +141,13 @@ export async function createGame(canvas: HTMLCanvasElement, o: GameOptions): Pro
       cam.apply(dt, game.fixed ?? v ?? player.view(dt, c));
       crowd.update(dt, cam.eye, riding ? [0, -99, 0] : player.p, player.puppet.radius); show.update(dt, hourAt); baker.update();
       world.people = [...crowd.softs, ...show.softs, ...[...waiting].map(([k, s]) => ({ x: s.p[0], y: s.p[1], z: s.p[2], r: kin[k].radius }))]; gold.update(dt);
-      nature.update(cam.eye); built.cull(cam.eye);
+      nature.update(cam.eye); built.cull(cam.eye); small.update(cam.eye);
       r.pusher.position = [...player.p] as V3; r.pusher.radius = 0.7; r.wind.strength = 0.5;
       sky.update(dt, cam.eye, cam.forward);
       sound.update(dt, () => ({ hour: hourAt, weather: 'clear', festival: false, town: 0.25, trees: 0.5, water: Math.max(0, 1 - Math.max(0, Math.min(coast(player.p[0], player.p[2]) - 6, -inland(player.p[0], player.p[2]))) / 24), people: crowd.near(player.p, 22) * 1.5, indoors: 0, height: Math.max(0, cam.eye[1] - 4) }));
       r.updateFx(dt);
       o.quality?.frame(r, canvas.clientWidth, canvas.clientHeight, performance.now() - lastAt); lastAt = performance.now();
+      indoor.frame(r, pal, () => setHour(hourAt));
       r.render(time);
       o.quality?.rendered(r);
       if (shots.length) { const list = shots; shots = []; canvas.toBlob((b) => { if (b) for (const k of list) o.hud.photo(URL.createObjectURL(b), k); }, 'image/jpeg', 0.86); }
