@@ -1,6 +1,7 @@
 import { createQuality } from '@dream/engine';
 import { createGame } from '@qie/game';
 import { quiet } from '@qie/game/hud';
+import { queued } from './compile';
 import { createInput } from './input';
 import { idle } from '@qie/game/player';
 import { createUi } from './ui';
@@ -20,6 +21,7 @@ try {
   if (q.get('perf') === '1') Object.assign(quality.options, { passTiming: true }); // 量性能用：按遍记显卡时间
   const input = createInput(canvas), ui = createUi(document.getElementById('ui')!, input, quality);
   if (!navigator.gpu) throw new Error('这个浏览器还不支持 WebGPU，请换新版的 Chrome、Edge 或 Safari');
+  if (apple) GPUDevice.prototype.createRenderPipelineAsync = queued(GPUDevice.prototype.createRenderPipelineAsync);
   const fake = w as { __input?: ReturnType<typeof input.read> };
   const game = await createGame(canvas, { base: './', ...(q.has('guests') ? { guests: Number(q.get('guests')) } : {}), hour: Number(q.get('hour') ?? 16), phone: quality.deviceClass !== 'desktop', quality, onError: fail, onStage: ui.stage, hud: q.get('ui') === '0' ? quiet() : q.get('bot') === '1' ? recorder(w) : ui.hud, input: () => fake.__input ?? input.read() });
   w['__game'] = game;
