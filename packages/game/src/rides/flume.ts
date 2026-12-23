@@ -31,7 +31,7 @@ for (let s = MK.stop + 9, i = 0; s < LEN + MK.stop - 8; s += 2.35, i++) {
 
 export async function flume(x: Ctx): Promise<Ride> {
   const item = RIDES.flume, [boat, pepper, log] = await Promise.all(['flume_boat', 'chili_float', 'log_float'].map((n) => x.models.load(`rides/${n}`)));
-  for (const q of createFlume(x.r, x.pal, x.world.ground).posts) x.world.add({ x: q.x, z: q.z, r: 0.5, y0: -2, y1: q.y, cam: false });
+  for (const q of createFlume(x.r, x.pal, x.world.ground, x.near).posts) x.world.add({ x: q.x, z: q.z, r: 0.5, y0: -2, y1: q.y, cam: false });
   const boats = Array.from({ length: BOATS }, () => ({ inst: put(x, boat!), was: 0 })), dolls: Puppet[] = await Promise.all(Array.from({ length: BOATS * 2 - 2 }, () => x.crowd.doll()));
   const food = FOOD.map((q) => ({ q, i: put(x, pepper!), got: false })), logs = LOGS.map((q) => ({ q, i: put(x, log!), hit: 0 }));
   let clock = 0, riding = false, u = 0, w = 0, got = 0, bumps = 0, bonus = 0, tried = false, pressed = 0, view = 0, yaw = 0, spinA = 0, wet = 0, clack = 0, snap = false, smoke = 0, combo = 0, shown = true, look = 0;

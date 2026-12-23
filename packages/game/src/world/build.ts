@@ -2,7 +2,7 @@
 import type { PointLight, Renderer } from '@dream/engine';
 import { BOOTHS, DECKS, FLAT, ITEMS, RIDES, STATIONS, World, coast, mix, pathGap, railGap, yards, type Item } from '@qie/park';
 import type { Meta, Models } from '../models';
-import { SMALL, type Near } from './near';
+import { SMALL, outland, type Near } from './near';
 import solids from './solids.json';
 
 export const place = (x: number, y: number, z: number, yaw = 0, s = 1): number[] => { const c = Math.cos(yaw) * s, n = Math.sin(yaw) * s; return [c, 0, -n, 0, 0, s, 0, 0, n, 0, c, 0, x, y, z, 1]; };
@@ -40,7 +40,7 @@ export async function buildPark(r: Renderer, models: Models, world: World, near:
     if (!l) continue;
     const y = i.y ?? ground.at(i.x, i.z), s = i.s ?? 1, c = Math.cos(i.yaw), n = Math.sin(i.yaw), m = l.meta;
     const inst = r.addStatic(l.mesh, { matrix: place(i.x, y, i.z, i.yaw, s) });
-    if (SMALL.test(i.id)) near.add(inst, i.x, i.z, l.meta.max[1] * s);
+    if (SMALL.test(i.id) || outland(i.x, i.z)) near.add(inst, i.x, i.z, SMALL.test(i.id) ? l.meta.max[1] * s : Math.max(l.meta.max[1] * s, l.meta.tris > 6000 ? 9 : 0));
     items.push({ item: i, y, meta: m });
     for (const t of m.lights ?? []) lamps.push({ light: r.lights.add({ position: local(i, y, t.p), color: [1, 0.66, 0.36], intensity: 0, radius: t.radius * 1.15, shadow: false }), power: t.power });
     const h = (m.max[1] - 0) * s;

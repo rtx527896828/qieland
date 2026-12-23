@@ -2,11 +2,12 @@
 import type { Material, Renderer } from '@dream/engine';
 import { FLUME, FLUME_HALF, VOLCANO, add, type Frame, type Ground, type V3 } from '@qie/park';
 import type { Palette } from '../palette';
+import type { Near } from './near';
 import { Build } from './tracks';
 
 /** 水面往下多深是槽底、槽帮比水面高多少 */
 const DEEP = 0.62, RIM = 0.42, SEG = 48;
-export function createFlume(r: Renderer, pal: Palette, ground: Ground): { posts: { x: number; z: number; y: number }[] } {
+export function createFlume(r: Renderer, pal: Palette, ground: Ground, near: Near): { posts: { x: number; z: number; y: number }[] } {
   const F = FLUME.frames, n = F.length, posts: { x: number; z: number; y: number }[] = [];
   // 槽不跟着坡往两边歪：横向永远是平的
   const side = (f: Frame): V3 => { const l = Math.hypot(f.t[0], f.t[2]) || 1; return [-f.t[2] / l, 0, f.t[0] / l]; };
@@ -34,7 +35,9 @@ export function createFlume(r: Renderer, pal: Palette, ground: Ground): { posts:
       }
       if (h < 2) posts.push({ x: f.p[0], z: f.p[2], y: f.p[1] + RIM });
     });
-    wood.add(r, pal, `flume-${s}`, 'wood_raw'); rim.add(r, pal, `flume-rim-${s}`, 'timber_dark', false); prop.add(r, pal, `flume-prop-${s}`, 'timber_raw'); wet.put(r, water, `flume-water-${s}`, false);
+    const mid = list[list.length >> 1]!.p;
+    for (const i of [wood.add(r, pal, `flume-${s}`, 'wood_raw'), prop.add(r, pal, `flume-prop-${s}`, 'timber_raw')]) if (i) near.add(i, mid[0], mid[2], 9); // 离远了不投影
+    rim.add(r, pal, `flume-rim-${s}`, 'timber_dark', false); wet.put(r, water, `flume-water-${s}`, false);
   }
   createLava(r, pal.get('lava'), ground);
   return { posts };

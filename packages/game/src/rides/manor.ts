@@ -148,7 +148,7 @@ export async function manor(x: Ctx): Promise<Ride> {
         x.hud.result({ ride: 'manor', name: '洋葱公馆', medal: md, lines: [`逗笑 ${won} 只，得 ${score} 分`, giant ? '舞厅里的大个子也笑了' : '舞厅里的大个子还在害羞', bad ? `吵醒 ${bad} 只蝙蝠` : '一只蝙蝠都没吵醒'] }); return null;
       }
       camYaw += wrap(yaw - camYaw) * (1 - Math.exp(-dt * 3.2)); const cy = camYaw - aim * 0.44, cp = pit * 0.3; x.player.puppet.inst.visible = view === 0;
-      if (view === 1) { const e = apply(m, [-0.4, 1.75, 0.15]); return { eye: e, look: [e[0] + Math.sin(cy) * 6, e[1] + Math.tan(cp) * 6 - 0.1, e[2] + Math.cos(cy) * 6], fov: 64, stiff: 0, far: 90 }; }
+      if (view === 1) { const e = apply(m, [-0.12, 2, 0.1]); return { eye: e, look: [e[0] + Math.sin(cy) * 6, e[1] + Math.tan(cp) * 6 - 0.1, e[2] + Math.cos(cy) * 6], fov: 64, stiff: 0, far: 90 }; }
       const c0 = apply(m, [0, 0, 0]), e: V3 = [c0[0] - Math.sin(cy) * 3.3, c0[1] + 2.55 - cp * 0.8, c0[2] - Math.cos(cy) * 3.3];
       for (const [i, w] of [[0, 0.35], [2, 0.35]] as const) { const inDoor = DOORS.some(([dx, dz]) => Math.hypot(W(dx, 0, dz)[0] - e[0], W(dx, 0, dz)[2] - e[2]) < 1.5); if (!inDoor) e[i] = clamp(e[i]!, (i ? lo[2] : lo[0]) + w - (roomAt(e[0] - AWAY[0], e[2] - AWAY[2]) !== room ? 99 : 0), (i ? hi[2] : hi[0]) - w + (roomAt(e[0] - AWAY[0], e[2] - AWAY[2]) !== room ? 99 : 0)); }
       return { eye: e, look: [c0[0] + Math.sin(cy) * 5, c0[1] + 1.5 + Math.tan(cp) * 7, c0[2] + Math.cos(cy) * 5], fov: 61, stiff: 12, far: 90 };
