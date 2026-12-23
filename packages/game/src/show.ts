@@ -44,10 +44,10 @@ export async function createShow(x: Ctx, items: { item: Item; y: number; meta: M
       puff -= dt; if (puff < 0 && stacks.length) { puff = 0.5; const q = stacks[Math.floor(rnd() * stacks.length)]!, k = lum(); if (Math.hypot(q[0] - x.cam.eye[0], q[2] - x.cam.eye[2]) < 120) emit({ position: q, velocity: [0.3, 0.8, 0.1], life: 5, size: 0.2, sizeEnd: 1.1, color: [0.9 * k, 0.9 * k, 0.93 * k, 0.3], colorEnd: [k, k, k, 0], drag: 0.2, shape: 'dot' }); }
       // 巡游：走到头转身回去
       const on = hour >= PARADE.from && hour < PARADE.to;
-      if (on && s < 0) { s = 0; x.hud.title('茄子大巡游', '队伍从城堡出发，往大街来了'); } if (!on && s >= 0) { s = -1; x.sound.song(null); }
+      if (on && s < 0) { s = 0; x.hud.title('茄子大巡游', '队伍从城堡出发，往大街来了'); } if (!on && s >= 0) { s = -1; x.sound.street(null); }
       if (s >= 0) {
         s += dt * 2.1; const span = len + 17, u = s % (span * 2), out = u < span, lead = out ? u : span * 2 - u, d = at(clamp(lead - 7, 0, len)), near = Math.hypot(d.x - p[0], d.z - p[2]);
-        if (near < 40) x.sound.song('parade'); else if (near > 55) x.sound.song(null);
+        if (near < 40) x.sound.street('parade'); else if (near > 55) x.sound.street(null);
         if (near < 14 && (clap -= dt) < 0) { clap = 6; x.sound.cheer(); }
         confetti += near < 60 ? dt * 60 : 0;
         for (; confetti > 1; confetti--) { const c = [[1, 0.3, 0.5], [1, 0.8, 0.2], [0.4, 0.8, 1], [0.6, 0.4, 1], [0.4, 0.9, 0.5]][Math.floor(rnd() * 5)]!, k = 0.35 + 0.65 * lum(); emit({ position: [d.x + (rnd() - 0.5) * 12, d.z > 24 && d.z < 170 ? 8 + rnd() * 3 : 18, d.z + (rnd() - 0.5) * 16], velocity: [(rnd() - 0.5) * 0.8, -1, (rnd() - 0.5) * 0.8], life: 5, size: 0.055, color: [c[0]! * k, c[1]! * k, c[2]! * k, 1], shape: 'leaf', spin: 6, rotation: rnd() * 6, drag: 0.3, gravity: 0.6 }); }

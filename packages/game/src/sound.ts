@@ -4,17 +4,23 @@ import { createAmbience, noise, open, sfx, tone, type Ambience, type Env } from 
 export type Song = 'day' | 'night' | 'parade' | 'coaster' | 'carousel';
 export interface Sound {
   update(dt: number, env: () => Env): void;
+  /** 坐着的项目放哪首；下来时给 null */
   song(s: Song | null): void;
+  /** 园子里路过的（巡游）放哪首；有项目的曲子时让着项目 */
+  street(s: Song | null): void;
   mute(on: boolean): void;
   readonly muted: boolean;
   click(): void; coin(): void; good(): void; bad(): void; chime(n: number): void; fanfare(m: number): void; step(speed: number, hard: boolean): void; squeak(): void; bump(k: number): void; whistle(): void; shutter(): void; clack(): void; scream(): void; splash(): void; bang(d: number): void; cheer(): void; thud(): void; whoosh(): void;
 }
 export function createSound(base: string): Sound {
-  let amb: Ambience | null = null, muted = false, now: Song | null = null;
-  const songs = new Map<Song, HTMLAudioElement>(), up = new Set<HTMLAudioElement>();
+  let amb: Ambience | null = null, muted = false, now: Song | null = null, near: Song | null = null;
+  /** 一首曲子。响度自己记着（level），停不停照它定：苹果手机上 audio 的 volume 改不动、读出来总是 1，靠它就永远停不下来。所以音量也走声卡的增益 */
+  interface Track { a: HTMLAudioElement; gain: GainNode | null; level: number; ready: boolean }
+  const songs = new Map<Song, Track>();
   /** 每首从哪儿放到哪儿（秒，掐掉头尾的空白）、放多响 */
   const CUT: Record<Song, [from: number, to: number, loud: number]> = { day: [0, 116.2, 0.2], night: [0, 114.2, 0.42], parade: [0, 84.7, 0.34], coaster: [0, 73.2, 0.34], carousel: [1, 77, 0.34] };
-  const load = (s: Song): void => { if (songs.has(s)) return; const a = new Audio(`${base}audio/${s}.mp3`); a.loop = true; a.volume = 0; a.preload = 'auto'; a.oncanplay = () => up.add(a); songs.set(s, a); };
+  const load = (s: Song): void => { if (songs.has(s)) return; const a = new Audio(`${base}audio/${s}.mp3`), c = open()?.[0], q: Track = { a, gain: null, level: 0, ready: false }; a.loop = true; a.preload = 'auto'; a.oncanplay = () => { q.ready = true; }; if (c) { q.gain = c.createGain(); q.gain.gain.value = 0; c.createMediaElementSource(a).connect(q.gain).connect(c.destination); } else a.volume = 0; songs.set(s, q); };
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.hidden) for (const q of songs.values()) q.a.pause(); });
   const ok = (): boolean => !muted && open() !== null;
   const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51];
   const bell = (f: number, g: number, at = 0): void => { tone(f, g, 0.002, 0.7, at, 'sine'); tone(f * 2.76, g * 0.3, 0.001, 0.22, at, 'sine'); };
@@ -23,14 +29,18 @@ export function createSound(base: string): Sound {
     update(dt, env) {
       if (!muted && open()) (amb ??= createAmbience({ music: false } as never)).update(dt, env);
       // 没有别的曲子要放时：白天一首，天黑以后一首
-      let play = now; if (!play && !muted && open()?.[0].state === 'running') { const h = env().hour; load(play = h > 18.4 || h < 7 ? 'night' : 'day'); }
-      for (const [k, a] of songs) { const to = !muted && k === play ? CUT[k][2] : 0; if (a.currentTime > CUT[k][1] || (to > 0 && a.currentTime < CUT[k][0])) a.currentTime = CUT[k][0]; a.volume = Math.min(1, Math.max(0, a.volume + Math.sign(to - a.volume) * Math.min(Math.abs(to - a.volume), dt * 0.3))); if (a.volume === 0 && !a.paused) a.pause(); else if (to > 0 && a.paused && up.has(a)) void a.play().catch(() => {}); }
+      let play = now ?? near; if (!play && !muted && open()?.[0].state === 'running') { const h = env().hour; load(play = h > 18.4 || h < 7 ? 'night' : 'day'); }
+      for (const [k, q] of songs) { const a = q.a; const to = !muted && k === play ? CUT[k][2] : 0; if (a.currentTime > CUT[k][1] || (to > 0 && a.currentTime < CUT[k][0])) a.currentTime = CUT[k][0]; q.level = to > q.level ? Math.min(to, q.level + dt * 0.3) : Math.max(to, q.level - dt * 0.3); if (q.gain) q.gain.gain.value = q.level; else a.volume = q.level; if (to === 0 && q.level === 0) { if (!a.paused) a.pause(); } else if (to > 0 && a.paused && q.ready) void a.play().catch(() => {}); }
     },
     song(s) {
       now = s;
       if (s) load(s);
     },
-    mute(on) { muted = on; if (on) { amb?.update(0.1, () => ({ hour: 12, weather: 'clear', festival: false, town: 0, trees: 0, water: 0, people: 0, indoors: 1, height: 0 })); for (const a of songs.values()) a.pause(); void (open()?.[0].suspend()); } else void (open()?.[0].resume()); },
+    street(s) {
+      near = s;
+      if (s) load(s);
+    },
+    mute(on) { muted = on; if (on) { amb?.update(0.1, () => ({ hour: 12, weather: 'clear', festival: false, town: 0, trees: 0, water: 0, people: 0, indoors: 1, height: 0 })); for (const q of songs.values()) q.a.pause(); void (open()?.[0].suspend()); } else void (open()?.[0].resume()); },
     click() { if (ok()) { tone(1200, 0.05, 0.001, 0.05); } },
     coin() { if (ok()) { bell(1318, 0.09); bell(1760, 0.09, 0.07); } },
     good() { if (ok()) { bell(784, 0.1); bell(1046, 0.1, 0.09); } },

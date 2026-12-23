@@ -113,7 +113,7 @@ export async function createGame(canvas: HTMLCanvasElement, o: GameOptions): Pro
   if (save.hat && models.has(`hats/${save.hat}`)) await wear(save.hat);
   const ZONES: [string, string, number, number, number][] = [['茄子大街', '往前走就是城堡', 0, 120, 26], ['喷泉广场', '每条路都通向一个地标', 0, 52, 26], ['茄子城堡', '', 0, -66, 30], ['水晶矿山', '过山车从山里穿过去', 92, -44, 40], ['海风码头', '摩天轮在栈桥尽头', 216, 50, 34], ['甜品园', '', 82, 108, 36], ['收成林', '风车和谷仓', -116, 46, 34], ['魔豆山坡', '', -108, -64, 28], ['椒火岛', '火山里漂出来的船', -224, 84, 40], ['糖霜赛道', '蛋糕底下跑两圈', 172, 134, 26], ['蒲公英崖', '塔顶上能看见整座岛', -166, 146, 24], ['月光湾', '老宅里有动静，天文台要发射', 4, -188, 30], ['海盗湾', '', -74, 100, 20], ['欢迎来到茄子乐园', '穿过大门，沿着大街往前走', 0, 172, 24]];
   const enter = (q: Ride, g = 0): void => { riding = q; near = null; hud.prompt(null); hud.riding(q.help, q.views); fit(true); cam.cut(1.2); calm = 0.4; q.enter(g); player.dizzy = 0; };
-  const quit = (): void => { if (!riding) return; riding.stop(); const e = riding.exit; riding = null; fit(false); hud.riding(null); hud.meter(null); hud.score(null); hud.frame(false); cam.cut(1.2); calm = 0.8; const d = player.dizzy; player.teleport(e.x, e.z, e.yaw); player.dizzy = d; };
+  const quit = (): void => { if (!riding) return; riding.stop(); sound.song(null); const e = riding.exit; riding = null; fit(false); hud.riding(null); hud.meter(null); hud.score(null); hud.frame(false); cam.cut(1.2); calm = 0.8; const d = player.dizzy; player.teleport(e.x, e.z, e.yaw); player.dizzy = d; };
   const game: Game = {
     r, sky, pal, models, built, world, player, cam, save, sound, rides, trees: nature.spots, fixed: null, flow: true, setHour(h) { hourAt = h; setHour(h); }, wear,
     get riding() { return riding; }, get who() { return who; }, become,
